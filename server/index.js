@@ -604,7 +604,11 @@ async function startServer(options = {}) {
       res.writeHead(200, {
         'Content-Type': contentType(filePath),
         'Content-Length': stat.size,
-        'Cache-Control': ['.html', '.webmanifest'].includes(ext) ? 'no-cache' : 'public, max-age=3600',
+        // Оболочку приложения не кэшируем надолго: service worker должен
+        // получать свежие js/css/html сразу после деплоя.
+        'Cache-Control': ['.html', '.webmanifest', '.js', '.css'].includes(ext)
+          ? 'no-cache'
+          : 'public, max-age=86400',
         ...(ext === '.html'
           ? {
               'Content-Security-Policy':

@@ -947,7 +947,7 @@ function init() {
 function registerServiceWorker() {
   if (isNative || !('serviceWorker' in navigator)) return;
   if (!/^https?:$/.test(location.protocol)) return;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 
 /* ---------- auth flow ---------- */
