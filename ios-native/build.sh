@@ -56,7 +56,11 @@ FRAMEWORKS=(
 )
 
 echo "→ Cocogramm.app"
-"$CLANG" "${CFLAGS[@]}" "${LDFLAGS[@]}" "${FRAMEWORKS[@]}" -o "$APP/Cocogramm" "$ROOT/main.m"
+if [ "${#LDFLAGS[@]}" -gt 0 ]; then
+  "$CLANG" "${CFLAGS[@]}" "${LDFLAGS[@]}" "${FRAMEWORKS[@]}" -o "$APP/Cocogramm" "$ROOT/main.m"
+else
+  "$CLANG" "${CFLAGS[@]}" "${FRAMEWORKS[@]}" -o "$APP/Cocogramm" "$ROOT/main.m"
+fi
 
 cp "$ROOT/Info.plist" "$APP/Info.plist"
 cp "$ROOT/icons/"*.png "$APP/"
