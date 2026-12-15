@@ -6,6 +6,7 @@ node_modules/
 
 # Локальные данные и резервные копии
 data/
+backups/
 downloads/Cocogramm.exe
 android/cocogramm.keystore
 android/keystore.properties
@@ -31,3 +32,4 @@ Thumbs.db
 # Playwright / тесты
 test-results/
 playwright-report/
+.neon
