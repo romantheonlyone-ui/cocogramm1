@@ -1,0 +1,72 @@
+{
+  "name": "cocogramm",
+  "productName": "Cocogramm",
+  "version": "1.1.1",
+  "description": "Cocogramm — уютный розовый мессенджер с подарками. Сервер в облаке.",
+  "author": "Cocogramm",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "desktop/main.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "server": "node server/index.js",
+    "desktop": "electron .",
+    "test:server": "node test/e2e.js",
+    "migrate": "node tools/migrate-to-postgres.js",
+    "check:deploy": "node tools/check-deploy.js",
+    "icons": "node tools/gen-assets.js",
+    "set:server": "node tools/set-server.js",
+    "cap:sync": "cap sync",
+    "build:apk": "node tools/build-apk.js",
+    "build:win": "electron-builder --win portable",
+    "split:exe": "node tools/split-exe.js",
+    "build:all": "node tools/build-all.js"
+  },
+  "dependencies": {
+    "pg": "^8.16.3",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/cli": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "sharp": "0.35.6"
+  },
+  "build": {
+    "appId": "com.cocogramm.app",
+    "productName": "Cocogramm",
+    "copyright": "Cocogramm",
+    "directories": {
+      "output": "dist/win"
+    },
+    "files": [
+      "desktop/**/*",
+      "server/**/*",
+      "web/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Cocogramm.exe"
+    },
+    "portable": {
+      "artifactName": "Cocogramm.exe",
+      "requestExecutionLevel": "user"
+    }
+  }
+}

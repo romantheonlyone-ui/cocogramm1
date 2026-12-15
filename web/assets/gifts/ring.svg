@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/>
+      <stop offset=".45" stop-color="#ffd068"/>
+      <stop offset="1" stop-color="#d18a19"/>
+    </linearGradient>
+    <linearGradient id="gem" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".45" stop-color="#e6f7ff"/>
+      <stop offset=".75" stop-color="#bfe0ff"/>
+      <stop offset="1" stop-color="#ffe0f1"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffc6e0"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="80" cy="147" rx="36" ry="7" fill="#b22d68" opacity=".14"/>
+  <ellipse cx="80" cy="104" rx="41" ry="33" fill="none" stroke="#e8b04a" stroke-width="16" opacity=".22"/>
+  <ellipse cx="80" cy="101" rx="38" ry="30" fill="none" stroke="url(#gold)" stroke-width="12"/>
+  <ellipse cx="80" cy="101" rx="38" ry="30" fill="none" stroke="#fff3c8" stroke-width="3" opacity=".6"/>
+  <path d="M64 101c1-12 7-20 16-24" fill="none" stroke="#fff6d4" stroke-width="4" stroke-linecap="round" opacity=".75"/>
+  <path d="M79 39l18 17-17 21-17-21 16-17z" fill="url(#gem)" stroke="#ffffff" stroke-width="1.5"/>
+  <path d="M79 39l18 17H62l17-17z" fill="#ffffff" opacity=".75"/>
+  <path d="M62 56h35L80 77 62 56z" fill="#d8ecff" opacity=".9"/>
+  <path d="M79 39v17l-17 0 17-17z" fill="#ffffff" opacity=".55"/>
+  <path d="M79 39l-8 17 8 21V39z" fill="#ffffff" opacity=".3"/>
+  <path d="M62 56l18 21 17-21" fill="none" stroke="#a9ccff" stroke-width="1.6"/>
+  <path d="M58 62l7-14M102 62l-7-14" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
+  <path d="M68 78c3 5 8 8 12 8s9-3 12-8" fill="none" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M121 40l2.8 6.7 6.7 2.8-6.7 2.8-2.8 6.7-2.8-6.7-6.7-2.8 6.7-2.8 2.8-6.7z" fill="url(#spark)"/>
+  <path d="M36 56l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2 2-4.8z" fill="#ffe2ef"/>
+  <circle cx="126" cy="96" r="3.5" fill="#ffffff" opacity=".85"/>
+  <circle cx="32" cy="118" r="2.5" fill="#ffd0e3"/>
+</svg>

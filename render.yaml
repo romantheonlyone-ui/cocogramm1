@@ -1,0 +1,32 @@
+# Cocogramm на Render + Neon.
+#
+# 1. Запушьте проект в GitHub.
+# 2. В Render: New → Blueprint → выберите репозиторий.
+# 3. Заполните DATABASE_URL, BREVO_API_KEY и MAIL_FROM в Environment.
+#
+# Бесплатный Render засыпает после ~15 минут без запросов: первый вход
+# может занять до минуты. Neon хранит данные и не засыпает.
+
+services:
+  - type: web
+    name: cocogramm-pink-2026
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COCOGRAMM_DOWNLOADS
+        value: downloads
+      - key: DATABASE_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: Cocogramm

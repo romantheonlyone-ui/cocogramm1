@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="d1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".35" stop-color="#ffd9ec"/>
+      <stop offset=".7" stop-color="#d6c2ff"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="d2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffb8d8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".45" r=".55">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="80" cy="144" rx="42" ry="8" fill="#7f3c93" opacity=".16"/>
+  <circle cx="80" cy="76" r="58" fill="url(#glow)" opacity=".65"/>
+  <path d="M52 34h56l24 27-52 73L28 61l24-27z" fill="url(#d1)" stroke="#ffffff" stroke-opacity=".75" stroke-width="1.6"/>
+  <path d="M52 34h56l24 27H28l24-27z" fill="#ffffff" opacity=".55"/>
+  <path d="M80 34l-18 27 18 73 18-73-18-27z" fill="#ffffff" opacity=".35"/>
+  <path d="M52 34l-24 27 34 0 18-27H52z" fill="#ffe0ef" opacity=".7"/>
+  <path d="M108 34l24 27H98L80 34h28z" fill="#c9b1ff" opacity=".55"/>
+  <path d="M23 62l57 73L46 63H23z" fill="#b79bff" opacity=".35"/>
+  <path d="M137 62l-57 73 34-72h23z" fill="#ff9fc9" opacity=".38"/>
+  <path d="M80 34l-18 27h36L80 34z" fill="#ffffff" opacity=".8"/>
+  <path d="M62 61l18 74-35-72 17-2z" fill="#ffffff" opacity=".16"/>
+  <path d="M98 61l-18 74 35-72-17-2z" fill="#ffffff" opacity=".1"/>
+  <path d="M28 61l24-27 18 27H28z" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1.4"/>
+  <path d="M52 34l-24 27M52 34l18 27M108 34l-18 27M108 34l24 27" stroke="#b18bff" stroke-opacity=".45" stroke-width="1.4"/>
+  <path d="M42 48c4-5 9-8 15-9" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+  <path d="M125 32l3.2 7.8 7.8 3.2-7.8 3.2-3.2 7.8-3.2-7.8-7.8-3.2 7.8-3.2 3.2-7.8z" fill="#ffffff"/>
+  <path d="M31 88l2.4 5.6 5.6 2.4-5.6 2.4-2.4 5.6-2.4-5.6-5.6-2.4 5.6-2.4 2.4-5.6z" fill="#ffe2f0"/>
+  <circle cx="118" cy="100" r="3.5" fill="#ffffff" opacity=".85"/>
+  <circle cx="50" cy="30" r="2.5" fill="#ffe2f0"/>
+</svg>

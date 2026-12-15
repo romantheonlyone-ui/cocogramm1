@@ -1,0 +1,14 @@
+node_modules
+.git
+.github
+data
+dist
+android
+ios
+ios-native
+test
+build-tools
+*.log
+.env
+.env.*
+!.env.example

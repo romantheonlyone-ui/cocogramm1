@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="fur" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#e8b187"/>
+      <stop offset="1" stop-color="#c57b52"/>
+    </linearGradient>
+    <linearGradient id="furLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7d4b8"/>
+      <stop offset="1" stop-color="#e0a47d"/>
+    </linearGradient>
+    <linearGradient id="bow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8cc0"/>
+      <stop offset="1" stop-color="#e43c88"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="80" cy="146" rx="36" ry="7" fill="#8a4a2b" opacity=".18"/>
+  <ellipse cx="52" cy="120" rx="15" ry="19" fill="url(#fur)" transform="rotate(-18 52 120)"/>
+  <ellipse cx="108" cy="120" rx="15" ry="19" fill="url(#fur)" transform="rotate(18 108 120)"/>
+  <ellipse cx="80" cy="110" rx="34" ry="34" fill="url(#fur)"/>
+  <ellipse cx="80" cy="114" rx="23" ry="24" fill="url(#furLight)"/>
+  <circle cx="54" cy="44" r="16" fill="url(#fur)"/>
+  <circle cx="106" cy="44" r="16" fill="url(#fur)"/>
+  <circle cx="54" cy="44" r="9" fill="#f3bdd1"/>
+  <circle cx="106" cy="44" r="9" fill="#f3bdd1"/>
+  <circle cx="80" cy="66" r="33" fill="url(#fur)"/>
+  <ellipse cx="80" cy="76" rx="18" ry="14" fill="url(#furLight)"/>
+  <ellipse cx="67" cy="60" rx="3.4" ry="4.2" fill="#43231a"/>
+  <ellipse cx="93" cy="60" rx="3.4" ry="4.2" fill="#43231a"/>
+  <circle cx="66" cy="59" r="1.2" fill="#ffffff"/>
+  <circle cx="92" cy="59" r="1.2" fill="#ffffff"/>
+  <ellipse cx="80" cy="69" rx="5.5" ry="4.5" fill="#5b3124"/>
+  <ellipse cx="80" cy="68" rx="2.6" ry="1.8" fill="#8f5b47"/>
+  <path d="M80 73v4M80 77c-2 3-6 3-8 1M80 77c2 3 6 3 8 1" fill="none" stroke="#5b3124" stroke-width="2.2" stroke-linecap="round"/>
+  <ellipse cx="66" cy="78" rx="6" ry="3.6" fill="#ff9cbe" opacity=".55"/>
+  <ellipse cx="94" cy="78" rx="6" ry="3.6" fill="#ff9cbe" opacity=".55"/>
+  <ellipse cx="80" cy="120" rx="12" ry="8" fill="#f5c8a9" opacity=".55"/>
+  <g transform="translate(80 95)">
+    <path d="M-4 0c-9-8-20-3-17 6 2 6 10 7 17 2z" fill="url(#bow)"/>
+    <path d="M4 0c9-8 20-3 17 6-2 6-10 7-17 2z" fill="url(#bow)"/>
+    <circle cx="0" cy="4" r="5" fill="#c92a70"/>
+  </g>
+  <path d="M48 130c5-4 11-4 16 0" fill="none" stroke="#a7613f" stroke-width="2" opacity=".5"/>
+  <path d="M96 130c5-4 11-4 16 0" fill="none" stroke="#a7613f" stroke-width="2" opacity=".5"/>
+  <path d="M123 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5z" fill="#ffe0ee"/>
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="starBody" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#fff8c9"/>
+      <stop offset=".35" stop-color="#ffd76b"/>
+      <stop offset=".7" stop-color="#ff9cc9"/>
+      <stop offset="1" stop-color="#f04b94"/>
+    </linearGradient>
+    <linearGradient id="starEdge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffc4de"/>
+    </linearGradient>
+    <radialGradient id="starGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff4c4" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#fff4c4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="80" cy="147" rx="38" ry="7" fill="#b22d68" opacity=".15"/>
+  <circle cx="80" cy="74" r="56" fill="url(#starGlow)"/>
+  <path d="M80 22l16.4 38.2 41.1 3.6-31.2 27.2 9.3 40.3L80 109.7 44.4 131.3l9.3-40.3-31.2-27.2 41.1-3.6L80 22z" fill="#d92b78" opacity=".22" transform="translate(0 4)"/>
+  <path d="M80 18l17 39.5 42.5 3.7-32.2 28.1 9.6 41.7L80 108.1 43.1 131l9.6-41.7L20.5 61.2 63 57.5 80 18z" fill="url(#starBody)" stroke="url(#starEdge)" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M80 30l12.3 28.6 30.8 2.7-23.3 20.4 6.9 30.2L80 96.6 53.3 111.9l6.9-30.2-23.3-20.4 30.8-2.7L80 30z" fill="#ffffff" opacity=".28"/>
+  <path d="M80 46l7.7 18 19.4 1.7-14.7 12.8 4.4 19-16.8-9.6-16.8 9.6 4.4-19-14.7-12.8 19.4-1.7L80 46z" fill="#fff6cf" opacity=".7"/>
+  <ellipse cx="67" cy="68" rx="10" ry="5.5" fill="#ffffff" opacity=".65" transform="rotate(-32 67 68)"/>
+  <path d="M126 30l2.8 6.7 6.7 2.8-6.7 2.8-2.8 6.7-2.8-6.7-6.7-2.8 6.7-2.8L126 30z" fill="#ffffff"/>
+  <path d="M34 44l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5z" fill="#ffe2ef"/>
+  <circle cx="130" cy="100" r="3.4" fill="#ffffff" opacity=".85"/>
+  <circle cx="31" cy="112" r="2.6" fill="#ffd0e3"/>
+  <circle cx="118" cy="126" r="2" fill="#ffe2ef"/>
+</svg>

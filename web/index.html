@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="theme-color" content="#ff4f9a">
+  <meta name="description" content="Cocogramm — уютный розовый мессенджер с подарками. Ваш собственный сервер, настоящие люди, тёплые сообщения.">
+  <title>Cocogramm</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Cocogramm">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="styles.css?v=1.1.1">
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <div class="ambient ambient-three" aria-hidden="true"></div>
+
+  <!-- Вход и регистрация -->
+  <section class="screen auth-screen hidden" id="auth-screen">
+    <div class="auth-hero">
+      <div class="hero-orb" aria-hidden="true"></div>
+      <div class="auth-brand">
+        <img src="assets/logo.svg" alt="Cocogramm" class="auth-logo">
+        <h1>Cocogramm</h1>
+        <p class="auth-tagline">Мессенджер, который пахнет<br>розами и теплом.</p>
+      </div>
+      <div class="auth-features">
+        <div class="feature-pill"><span data-icon="gift"></span><span>Подарки с душой</span></div>
+        <div class="feature-pill"><span data-icon="shield"></span><span>Вход по коду с почты</span></div>
+        <div class="feature-pill"><span data-icon="chat"></span><span>Только живые люди</span></div>
+      </div>
+      <div class="auth-art" aria-hidden="true">
+        <div class="float-card float-one">
+          <img src="assets/gifts/rose.svg" alt="">
+          <div><b>Роза</b><span>тебе 🌸</span></div>
+        </div>
+        <div class="float-card float-two">
+          <span class="mini-avatar">К</span>
+          <div><b>Кира</b><span>это тебе 🎁</span></div>
+        </div>
+        <div class="float-heart">💗</div>
+      </div>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-mobile-logo">
+          <img src="assets/logo.svg" alt="">
+          <span>Cocogramm</span>
+        </div>
+        <div class="auth-tabs" role="tablist">
+          <button class="auth-tab active" data-auth-mode="login" role="tab" aria-selected="true">Вход</button>
+          <button class="auth-tab" data-auth-mode="register" role="tab" aria-selected="false">Регистрация</button>
+        </div>
+        <h2 id="auth-title">С возвращением 💕</h2>
+        <p class="auth-subtitle" id="auth-subtitle">Войдите, чтобы продолжить тёплую переписку.</p>
+
+        <form id="auth-form" novalidate>
+          <label class="field register-only hidden" id="auth-name-field">
+            <span>Ваше имя</span>
+            <input id="auth-name" name="name" autocomplete="name" maxlength="40" placeholder="Как вас зовут?">
+          </label>
+          <label class="field register-only hidden" id="auth-email-field">
+            <span>Почта</span>
+            <input id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="you@example.com">
+          </label>
+          <label class="field">
+            <span id="auth-username-label">Ник</span>
+            <input id="auth-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="pink_love">
+          </label>
+          <label class="field">
+            <span>Пароль</span>
+            <div class="input-password">
+              <input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="128" placeholder="Минимум 6 символов">
+              <button type="button" class="password-toggle" id="password-toggle" aria-label="Показать пароль"><span data-icon="eye"></span></button>
+            </div>
+          </label>
+          <p class="form-hint register-only hidden" id="auth-email-hint">Пришлём код на почту — как в Telegram, только письмом. Код подтвердит аккаунт и вход на этом устройстве.</p>
+          <p class="form-error hidden" id="auth-error"></p>
+          <button class="btn btn-primary btn-wide auth-submit" type="submit" id="auth-submit">Войти</button>
+        </form>
+
+        <p class="auth-switch" id="auth-switch">Нет аккаунта? <button type="button" id="auth-switch-btn">Зарегистрироваться</button></p>
+        <div class="auth-server">
+          <span class="server-dot"></span>
+          <span id="auth-server-label">Подключение…</span>
+        </div>
+      </div>
+      <p class="auth-legal">Cocogramm · тёплый мессенджер. Ваши сообщения под защитой.</p>
+    </div>
+  </section>
+
+  <!-- Подтверждение почты -->
+  <section class="screen code-screen hidden" id="code-screen">
+    <div class="code-glow" aria-hidden="true"></div>
+    <div class="code-wrap">
+      <div class="auth-mobile-logo code-logo">
+        <img src="assets/logo.svg" alt="">
+        <span>Cocogramm</span>
+      </div>
+      <div class="code-card">
+        <button type="button" class="link-button code-back" id="code-back">← Назад ко входу</button>
+        <div class="code-emoji" aria-hidden="true">💌</div>
+        <h2 id="code-title">Проверьте почту</h2>
+        <p class="code-subtitle" id="code-subtitle">Мы отправили код на <b id="code-email">почту</b></p>
+        <p class="form-hint">Код действует 10 минут. Если письма нет — проверьте «Спам».</p>
+        <form id="code-form" novalidate>
+          <label class="field">
+            <span>Код из письма</span>
+            <input id="code-input" name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="000000" aria-label="Код из письма">
+          </label>
+          <p class="form-error hidden" id="code-error"></p>
+          <button class="btn btn-primary btn-wide" type="submit" id="code-submit">Подтвердить</button>
+        </form>
+        <p class="auth-switch code-resend-line">Не пришло письмо? <button type="button" id="code-resend">Отправить снова</button><span id="code-timer"></span></p>
+        <p class="form-hint hidden" id="code-dev-hint"></p>
+      </div>
+      <p class="auth-legal">Cocogramm · подтверждение входа</p>
+    </div>
+  </section>
+
+  <!-- Мессенджер -->
+  <section class="messenger hidden" id="messenger">
+    <aside class="sidebar" id="sidebar">
+      <header class="side-head">
+        <button class="me-chip" id="my-profile-btn" title="Мой профиль">
+          <span class="avatar avatar-md" id="side-avatar"></span>
+          <span class="me-text">
+            <b id="side-name">Cocogramm</b>
+            <span id="side-username">@pink_love</span>
+          </span>
+        </button>
+        <div class="side-head-actions">
+          <button class="icon-btn soft" id="open-shop-btn" title="Магазин подарков" aria-label="Магазин подарков"><span data-icon="gift"></span></button>
+          <button class="icon-btn soft" id="open-settings-btn" title="Настройки" aria-label="Настройки"><span data-icon="settings"></span></button>
+        </div>
+      </header>
+
+      <div class="side-tabs">
+        <button class="side-tab active" data-side-tab="chats">Чаты <span class="tab-badge hidden" id="unread-total">0</span></button>
+        <button class="side-tab" data-side-tab="people">Люди</button>
+        <span class="side-tab-spacer"></span>
+        <span class="balance-mini" id="balance-mini" title="Ваши монеты"><span data-icon="coin"></span><b>0</b></span>
+      </div>
+
+      <div class="side-search">
+        <span data-icon="search"></span>
+        <input id="side-search" type="search" placeholder="Поиск чатов и людей" autocomplete="off" spellcheck="false">
+        <button class="search-clear hidden" id="search-clear" aria-label="Очистить"><span data-icon="close"></span></button>
+      </div>
+
+      <div class="side-scroll" id="side-scroll">
+        <div class="chat-list" id="chats-list"></div>
+        <div class="people-list hidden" id="people-list"></div>
+        <div class="list-empty hidden" id="list-empty">
+          <span data-icon="search"></span>
+          <b>Ничего не нашлось</b>
+          <p>Попробуйте другое имя или @ник.</p>
+        </div>
+      </div>
+
+      <footer class="side-foot">
+        <button class="new-group-btn" id="new-group-btn">
+          <span class="plus-orb"><span data-icon="plus"></span></span>
+          <span><b>Новая группа</b><small>собрать любимых людей</small></span>
+        </button>
+      </footer>
+    </aside>
+
+    <main class="chat-area" id="chat-area">
+      <section class="empty-chat" id="empty-chat">
+        <div class="empty-chat-inner">
+          <div class="empty-logo-orb">
+            <img src="assets/logo.svg" alt="">
+            <span class="orbit-dot orbit-dot-one"></span>
+            <span class="orbit-dot orbit-dot-two"></span>
+          </div>
+          <h2>Здесь начинается тепло</h2>
+          <p>Выберите чат слева или найдите человека,<br>чтобы отправить первое сообщение.</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary" id="empty-find-btn"><span data-icon="search"></span> Найти человека</button>
+            <button class="btn btn-ghost" id="empty-shop-btn"><span data-icon="gift"></span> Подарки</button>
+          </div>
+          <div class="empty-tip"><span data-icon="heart"></span> Сообщения и подарки бережно хранятся в облаке</div>
+        </div>
+      </section>
+
+      <section class="active-chat hidden" id="active-chat">
+        <header class="chat-head">
+          <button class="icon-btn back-btn" id="back-btn" aria-label="Назад"><span data-icon="arrow-left"></span></button>
+          <button class="chat-peer" id="chat-peer-btn">
+            <span class="avatar avatar-md" id="chat-avatar"></span>
+            <span class="chat-peer-text">
+              <b id="chat-title">Чат</b>
+              <span id="chat-subtitle">в сети</span>
+            </span>
+          </button>
+          <div class="chat-head-actions">
+            <button class="icon-btn soft" id="chat-gift-btn" title="Подарить" aria-label="Подарить"><span data-icon="gift"></span></button>
+            <button class="icon-btn soft" id="chat-info-btn" title="Информация" aria-label="Информация"><span data-icon="info"></span></button>
+          </div>
+        </header>
+
+        <div class="offline-banner hidden" id="offline-banner">
+          <span class="spin-ring"></span> Восстанавливаем связь с сервером…
+        </div>
+
+        <div class="messages-scroll" id="messages-scroll">
+          <div class="load-more hidden" id="load-more"><span class="spin-ring"></span> Загружаем историю…</div>
+          <div class="messages-list" id="messages-list"></div>
+          <div class="typing-row hidden" id="typing-row"><span class="typing-dots"><i></i><i></i><i></i></span><span id="typing-text">печатает…</span></div>
+          <div class="chat-end-space"></div>
+        </div>
+
+        <button class="scroll-bottom hidden" id="scroll-bottom" aria-label="Вниз"><span data-icon="arrow-down"></span><span class="scroll-badge hidden" id="scroll-badge">0</span></button>
+
+        <div class="reply-bar hidden" id="reply-bar">
+          <span class="reply-line"></span>
+          <div><b id="reply-name">Ответ</b><p id="reply-text"></p></div>
+          <button class="icon-btn small" id="reply-cancel" aria-label="Отменить ответ"><span data-icon="close"></span></button>
+        </div>
+
+        <div class="attach-tray hidden" id="attach-tray"></div>
+
+        <footer class="composer">
+          <div class="composer-inner">
+            <button class="icon-btn composer-icon" id="attach-btn" title="Прикрепить" aria-label="Прикрепить"><span data-icon="paperclip"></span></button>
+            <button class="icon-btn composer-icon" id="emoji-btn" title="Эмодзи" aria-label="Эмодзи"><span data-icon="smile"></span></button>
+            <textarea id="message-input" rows="1" maxlength="4000" placeholder="Сообщение…" aria-label="Сообщение"></textarea>
+            <button class="send-btn" id="send-btn" aria-label="Отправить"><span data-icon="send"></span></button>
+          </div>
+          <div class="emoji-picker hidden" id="emoji-picker"></div>
+          <input type="file" id="file-input" multiple hidden accept="image/jpeg,image/png,image/webp,image/gif,.pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.rar,.7z,.mp3,.mp4,.mov,.webm">
+        </footer>
+      </section>
+    </main>
+  </section>
+
+  <div id="modal-root"></div>
+  <div id="toasts" class="toasts"></div>
+  <div id="confetti" class="confetti-layer" aria-hidden="true"></div>
+  <div id="gift-overlay" class="gift-overlay hidden"></div>
+
+  <script src="js/config.js?v=1.1.1"></script>
+  <script type="module" src="js/app.js?v=1.1.1"></script>
+</body>
+</html>

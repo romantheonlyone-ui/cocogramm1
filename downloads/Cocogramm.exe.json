@@ -1,0 +1,22 @@
+{
+  "name": "Cocogramm.exe",
+  "size": 110945721,
+  "sha256": "8b04f014dd904ddc805a4bc4fdf5007be60ae1acfb6084e7d7d0142d77c31b51",
+  "chunkSize": 47185920,
+  "parts": [
+    {
+      "name": "Cocogramm.exe.part1",
+      "size": 47185920
+    },
+    {
+      "name": "Cocogramm.exe.part2",
+      "size": 47185920
+    },
+    {
+      "name": "Cocogramm.exe.part3",
+      "size": 16573881
+    }
+  ],
+  "createdAt": "2026-12-15T03:27:27.437Z",
+  "note": "Сервер Cocogramm склеивает части при скачивании /downloads/Cocogramm.exe"
+}

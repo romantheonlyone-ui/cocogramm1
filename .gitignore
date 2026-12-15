@@ -1,0 +1,33 @@
+# Зависимости и секреты
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Локальные данные и резервные копии
+data/
+downloads/Cocogramm.exe
+android/cocogramm.keystore
+android/keystore.properties
+*.log
+
+# Сборки
+dist/
+release/
+build-tools/
+android/.gradle/
+android/app/build/
+android/build/
+ios/App/build/
+ios-native/build/
+*.ipa.tmp
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Playwright / тесты
+test-results/
+playwright-report/

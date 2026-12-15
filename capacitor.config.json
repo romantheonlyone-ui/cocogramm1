@@ -1,0 +1,20 @@
+{
+  "appId": "com.cocogramm.app",
+  "appName": "Cocogramm",
+  "webDir": "web",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "http",
+    "iosScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  },
+  "ios": {
+    "contentInset": "always",
+    "webContentsDebuggingEnabled": true
+  }
+}
