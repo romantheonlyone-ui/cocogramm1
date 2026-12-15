@@ -24,7 +24,9 @@ const CODE_TTL = 10 * 60 * 1000;
 const CODE_RESEND = 60 * 1000;
 const CODE_MAX_ATTEMPTS = 6;
 const CODE_MAX_PER_HOUR = 10;
-const AUTH_TIMEOUT = 15 * 1000;
+// Незалогиненный сокет закрываем только после долгой паузы: пользователь
+// может спокойно заполнять форму входа, а письмо с кодом успевает уйти.
+const AUTH_TIMEOUT = 10 * 60 * 1000;
 const AUTH_CHALLENGE_TIMEOUT = 15 * 60 * 1000;
 const PROMOS = {
   COCO2026: 5000,
@@ -1683,6 +1685,15 @@ async function startServer(options = {}) {
     },
   };
 
+  function armAuthTimeout(ws) {
+    if (!ws.ctx) return;
+    if (ws.ctx.authTimer) clearTimeout(ws.ctx.authTimer);
+    ws.ctx.authTimer = setTimeout(() => {
+      if (!ws.ctx.user) ws.close(4001, 'Auth timeout');
+    }, AUTH_TIMEOUT);
+    if (ws.ctx.authTimer.unref) ws.ctx.authTimer.unref();
+  }
+
   wss.on('connection', (ws, req) => {
     ws.isAlive = true;
     const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
@@ -1696,10 +1707,7 @@ async function startServer(options = {}) {
       ip: forwarded || req.socket.remoteAddress || 'unknown',
     };
     clients.set(ws, ws.ctx);
-    ws.ctx.authTimer = setTimeout(() => {
-      if (!ws.ctx.user) ws.close(4001, 'Auth timeout');
-    }, AUTH_TIMEOUT);
-    if (ws.ctx.authTimer.unref) ws.ctx.authTimer.unref();
+    armAuthTimeout(ws);
 
     ws.on('pong', () => {
       ws.isAlive = true;
@@ -1715,6 +1723,9 @@ async function startServer(options = {}) {
       }
       if (!msg || typeof msg.type !== 'string') return;
       const ctx = ws.ctx;
+      // Пока идёт вход, продлеваем жизнь сокета: запрос на код может
+      // выполняться несколько секунд, и соединение не должно закрыться.
+      if (!ctx.user) armAuthTimeout(ws);
       // Очень простой лимит активности: не больше 60 событий в 10 секунд.
       const stamp = Date.now();
       if (stamp - ctx.lastActionAt > 10000) {

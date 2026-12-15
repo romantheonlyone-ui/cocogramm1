@@ -870,9 +870,11 @@ function connectSocket() {
   socket.onclose = () => {
     clearTimeout(connectTimeout);
     if (generation !== state.socketGeneration) return;
+    const wasPending = state.authPending || state.codePending || state.emailPending;
     state.connected = false;
     state.connecting = false;
     updateConnectionUI();
+    if (wasPending) toast('Связь прервалась. Попробуйте ещё раз.', 'error', 'wifi');
     scheduleReconnect();
   };
 }

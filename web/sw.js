@@ -1,5 +1,5 @@
 /* Cocogramm service worker — офлайн-оболочка и быстрые ассеты */
-const VERSION = 'cocogramm-v1.1.1';
+const VERSION = 'cocogramm-v1.1.1-auth2';
 const SHELL = [
   './',
   './index.html',

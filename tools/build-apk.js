@@ -33,11 +33,10 @@ function run(command, args, options = {}) {
   }
 }
 
-const javaHome =
-  process.env.JAVA_HOME ||
-  (fs.existsSync('C:\\Program Files\\Android\\Android Studio\\jbr')
-    ? 'C:\\Program Files\\Android\\Android Studio\\jbr'
-    : '');
+// Android Studio приносит JDK 21. Если в системе JAVA_HOME указывает на
+// старую JDK 11, Gradle 9 откажется собирать проект, поэтому JBR в приоритете.
+const studioJbr = 'C:\\Program Files\\Android\\Android Studio\\jbr';
+const javaHome = fs.existsSync(studioJbr) ? studioJbr : process.env.JAVA_HOME || '';
 
 if (!javaHome) {
   fail('Не найден JAVA_HOME. Установите JDK 21 и задайте JAVA_HOME.');
