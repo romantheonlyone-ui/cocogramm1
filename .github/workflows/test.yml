@@ -29,5 +29,8 @@ jobs:
       - name: Run call signalling e2e
         run: node test/call-e2e.js
 
+      - name: Run calls in Chrome
+        run: node test/call-browser-e2e.js
+
       - name: Check deploy files
         run: npm run check:deploy

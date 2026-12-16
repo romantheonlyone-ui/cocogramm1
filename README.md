@@ -195,6 +195,7 @@ npm.cmd start
 ```powershell
 npm.cmd run test:server      # 27 e2e-проверок сервера
 node test/call-e2e.js        # 9 проверок сигналинга звонков
+node test/call-browser-e2e.js # звонки в двух окнах Chrome (видео и аудио)
 npm.cmd run check:deploy      # проверка файлов и настроек
 npm.cmd run build:apk         # Android APK
 npm.cmd run build:ipa         # iPhone IPA (Windows, нужны LLVM и iOS SDK)
