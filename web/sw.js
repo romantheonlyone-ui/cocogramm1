@@ -1,5 +1,5 @@
 /* Cocogramm service worker — офлайн-оболочка и быстрые ассеты */
-const VERSION = 'cocogramm-v1.2.0-push3';
+const VERSION = 'cocogramm-v1.2.0-push4';
 const SHELL = [
   './',
   './index.html',
