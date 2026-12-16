@@ -1,0 +1,32 @@
+name: Deploy Cocogramm to Render
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: render-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Trigger Render deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start deploy
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RENDER_API_KEY}" ]; then
+            echo "Секрет RENDER_API_KEY не настроен" >&2
+            exit 1
+          fi
+          response="$(curl -fsS -X POST \
+            "https://api.render.com/v1/services/srv-dcggvjsipgvc73fj9fug/deploys" \
+            -H "Authorization: Bearer ${RENDER_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json" \
+            -d '{"clearCache":"do_not_clear"}')"
+          echo "${response}" | tee deploy.json
+          node -e "const d=require('./deploy.json').deploy||require('./deploy.json'); console.log('Render deploy id:', d.id, 'status:', d.status)"
