@@ -1,7 +1,7 @@
 {
   "name": "cocogramm",
   "productName": "Cocogramm",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Cocogramm — уютный розовый мессенджер с подарками. Сервер в облаке.",
   "author": "Cocogramm",
   "license": "UNLICENSED",
@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "pg": "^8.16.3",
+    "web-push": "^3.6.7",
     "ws": "^8.18.3"
   },
   "devDependencies": {

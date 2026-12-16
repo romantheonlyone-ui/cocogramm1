@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.cocogramm.app",
+      "sha256_cert_fingerprints": [
+        "DC:22:2B:3C:A6:DC:7E:38:B6:2C:FD:EB:14:90:32:43:44:7C:5E:87:AC:68:11:68:44:3B:00:74:02:EB:D1:AC"
+      ]
+    }
+  }
+]

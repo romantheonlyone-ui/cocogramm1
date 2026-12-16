@@ -2,30 +2,26 @@
 
 const fs = require('fs');
 const path = require('path');
-const sharp = require('sharp');
+const {
+  root,
+  appIcon,
+  logoIcon,
+} = require('./icon-utils');
 
-const root = path.resolve(__dirname, '..');
-const logoPath = path.join(root, 'web', 'assets', 'logo.svg');
 const out = path.join(root, 'ios-native', 'icons');
-
-async function icon(size) {
-  return sharp(logoPath)
-    .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .png()
-    .toBuffer();
-}
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const files = [
-    ['AppIcon60x60@2x.png', 120],
-    ['AppIcon60x60@3x.png', 180],
-    ['AppIcon76x76@2x~ipad.png', 152],
-    ['AppIcon83.5x83.5@2x~ipad.png', 167],
-    ['Logo.png', 180],
+    ['AppIcon60x60@2x.png', 120, 'app'],
+    ['AppIcon60x60@3x.png', 180, 'app'],
+    ['AppIcon76x76@2x~ipad.png', 152, 'app'],
+    ['AppIcon83.5x83.5@2x~ipad.png', 167, 'app'],
+    ['Logo.png', 180, 'logo'],
   ];
-  for (const [name, size] of files) {
-    fs.writeFileSync(path.join(out, name), await icon(size));
+  for (const [name, size, kind] of files) {
+    const data = kind === 'logo' ? await logoIcon(size) : await appIcon(size);
+    fs.writeFileSync(path.join(out, name), data);
   }
   console.log(`iOS-native: ${files.length} иконок в ios-native/icons`);
 })().catch((error) => {

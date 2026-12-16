@@ -1,16 +1,20 @@
 'use strict';
 
 /**
- * Иконки и заставки для Android и iOS из web/assets/logo.svg.
+ * Иконки и заставки для Android и iOS из присланной иконки Cocogramm.
  * Запуск: node tools/gen-mobile-assets.js
  */
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const sharp = require('sharp');
+const {
+  root,
+  appIcon,
+  featheredLogo,
+  logoIcon,
+} = require('./icon-utils');
 
-const root = path.resolve(__dirname, '..');
-const logoPath = path.join(root, 'web', 'assets', 'logo.svg');
 const androidRes = path.join(root, 'android', 'app', 'src', 'main', 'res');
 const iosAssets = path.join(root, 'ios', 'App', 'App', 'Assets.xcassets', 'AppIcon.appiconset');
 
@@ -35,57 +39,24 @@ const SPLASH = [
   ['drawable-land-xxxhdpi', 1920, 1280],
 ];
 
-async function logoPng(size, padding = 0) {
-  const inner = Math.max(8, Math.round(size - padding * 2));
-  return sharp(logoPath)
-    .resize(inner, inner, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .png()
-    .toBuffer();
-}
-
-async function square(size, { background = null, padding = 0 } = {}) {
-  const logo = await logoPng(size, padding);
-  const base = background
-    ? sharp({
-        create: { width: size, height: size, channels: 4, background },
-      })
-    : sharp({
-        create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
-      });
-  if (!background) {
-    return sharp({
-      create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
-    })
-      .composite([{ input: await logoPng(size - padding * 2), top: padding, left: padding }])
-      .png()
-      .toBuffer();
-  }
-  return base
-    .composite([{ input: logo, top: padding, left: padding }])
-    .png()
-    .toBuffer();
-}
-
 async function circleIcon(size) {
-  const logo = await logoPng(size, Math.round(size * 0.08));
+  const icon = await appIcon(size);
   const mask = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="#fff"/></svg>`
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="#fff"/></svg>`,
   );
-  const pink = await sharp({
-    create: { width: size, height: size, channels: 4, background: { r: 255, g: 79, b: 154, alpha: 1 } },
-  })
-    .composite([{ input: logo, gravity: 'center' }])
-    .png()
-    .toBuffer();
-  return sharp(pink)
+  return sharp(icon)
     .composite([{ input: mask, blend: 'dest-in' }])
     .png()
     .toBuffer();
 }
 
+async function adaptiveForeground(size) {
+  return featheredLogo(size, 0.8);
+}
+
 async function splash(width, height) {
   const logoSize = Math.round(Math.min(width, height) * 0.34);
-  const logo = await logoPng(logoSize);
+  const logo = (await logoIcon(logoSize)).toString('base64');
   const fontSize = Math.max(20, Math.round(Math.min(width, height) * 0.064));
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
@@ -102,7 +73,7 @@ async function splash(width, height) {
       </defs>
       <rect width="${width}" height="${height}" fill="url(#bg)"/>
       <circle cx="${width / 2}" cy="${height * 0.44}" r="${Math.min(width, height) * 0.4}" fill="url(#glow)"/>
-      <image href="data:image/svg+xml;base64,${fs.readFileSync(logoPath).toString('base64')}" x="${(width - logoSize) / 2}" y="${height / 2 - logoSize / 2 - fontSize * 0.7}" width="${logoSize}" height="${logoSize}"/>
+      <image href="data:image/png;base64,${logo}" x="${(width - logoSize) / 2}" y="${height / 2 - logoSize / 2 - fontSize * 0.7}" width="${logoSize}" height="${logoSize}"/>
       <text x="${width / 2}" y="${height / 2 + logoSize / 2 + fontSize * 0.6}" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="${fontSize}" font-weight="700" fill="#a2738a">Cocogramm</text>
     </svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();
@@ -117,14 +88,14 @@ async function android() {
   for (const [density, legacy, adaptive] of ANDROID) {
     const dir = path.join(androidRes, `mipmap-${density}`);
     await fsp.mkdir(dir, { recursive: true });
-    await fsp.writeFile(path.join(dir, 'ic_launcher.png'), await square(legacy));
+    await fsp.writeFile(path.join(dir, 'ic_launcher.png'), await appIcon(legacy));
     await fsp.writeFile(path.join(dir, 'ic_launcher_round.png'), await circleIcon(legacy));
-    await fsp.writeFile(path.join(dir, 'ic_launcher_foreground.png'), await square(adaptive, { padding: Math.round(adaptive * 0.2) }));
+    await fsp.writeFile(path.join(dir, 'ic_launcher_foreground.png'), await adaptiveForeground(adaptive));
   }
 
   await fsp.writeFile(
     path.join(androidRes, 'values', 'ic_launcher_background.xml'),
-    `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FF4F9A</color>\n</resources>\n`
+    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#F66CA3</color>\n</resources>\n',
   );
 
   for (const [folder, width, height] of SPLASH) {
@@ -141,7 +112,7 @@ async function ios() {
     console.log('iOS-проект не найден, пропускаю иконку iOS.');
     return;
   }
-  const icon1024 = await square(1024);
+  const icon1024 = await appIcon(1024);
   await fsp.writeFile(path.join(iosAssets, 'AppIcon-512@2x.png'), icon1024);
   await fsp.writeFile(
     path.join(iosAssets, 'Contents.json'),
@@ -158,8 +129,8 @@ async function ios() {
         info: { author: 'xcode', version: 1 },
       },
       null,
-      2
-    )
+      2,
+    ),
   );
   console.log('iOS: иконка 1024 обновлена.');
 }

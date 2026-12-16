@@ -3520,6 +3520,7 @@ svg {
   gap: 12px;
   padding: 12px 6px;
   border-bottom: 1px solid var(--line);
+  text-align: left;
 }
 
 .setting-row:last-child {
@@ -4476,5 +4477,241 @@ svg {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+}
+
+/* ============================================================
+   Cocogramm — звонки
+   ============================================================ */
+
+.call-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 112, 173, 0.42), transparent 55%),
+    linear-gradient(160deg, #2b0c1a 0%, #551432 48%, #2b0c1a 100%);
+}
+
+.call-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.call-remote-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #1d0711;
+}
+
+.call-local-video {
+  position: absolute;
+  right: 18px;
+  bottom: 132px;
+  z-index: 3;
+  width: 148px;
+  height: 204px;
+  border-radius: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: #1d0711;
+  object-fit: cover;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.38);
+}
+
+.call-person {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 28px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 79, 154, 0.28), transparent 62%);
+}
+
+.call-person .avatar-xl {
+  width: 118px;
+  height: 118px;
+  font-size: 40px;
+  margin-bottom: 14px;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22), 0 0 0 12px rgba(255, 79, 154, 0.18), 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+
+.call-person b {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
+.call-subtitle {
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.call-status {
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffd3e6;
+}
+
+.call-status.pulse {
+  animation: call-pulse 1.6s ease-in-out infinite;
+}
+
+.call-timer {
+  min-height: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes call-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.call-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(28px, env(safe-area-inset-bottom, 0px) + 18px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 20px;
+}
+
+.call-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.call-btn .call-btn-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(10px);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.call-btn:hover .call-btn-circle {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.call-btn:active .call-btn-circle {
+  transform: scale(0.94);
+}
+
+.call-btn.accept .call-btn-circle {
+  background: var(--mint);
+  border-color: transparent;
+  box-shadow: 0 12px 30px rgba(66, 207, 165, 0.38);
+  animation: call-bounce 1.5s ease-in-out infinite;
+}
+
+.call-btn.decline .call-btn-circle {
+  background: #f0446f;
+  border-color: transparent;
+  box-shadow: 0 12px 30px rgba(240, 68, 111, 0.38);
+}
+
+.call-btn.muted .call-btn-circle {
+  background: rgba(255, 255, 255, 0.86);
+  color: #3c1b2c;
+}
+
+.call-btn.hidden {
+  display: none;
+}
+
+@keyframes call-bounce {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-6px); }
+  60% { transform: translateY(-3px); }
+}
+
+.call-overlay.video-active .call-person {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.call-overlay.video-active .call-remote-video {
+  z-index: 1;
+}
+
+.call-overlay.voice-call .call-remote-video {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .call-local-video {
+    right: 12px;
+    bottom: 122px;
+    width: 104px;
+    height: 148px;
+    border-radius: 16px;
+  }
+  .call-person .avatar-xl {
+    width: 104px;
+    height: 104px;
+    font-size: 36px;
+  }
+  .call-person b {
+    font-size: 21px;
+  }
+  .call-actions {
+    gap: 14px;
+  }
+  .call-btn .call-btn-circle {
+    width: 58px;
+    height: 58px;
+  }
+}
+
+@media (max-width: 380px) {
+  .call-actions {
+    gap: 10px;
+  }
+  .call-btn .call-btn-circle {
+    width: 52px;
+    height: 52px;
+  }
+  .call-btn {
+    font-size: 10px;
   }
 }

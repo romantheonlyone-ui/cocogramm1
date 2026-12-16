@@ -29,6 +29,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Cocogramm использует камеру для видеозвонков.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Cocogramm использует микрофон для звонков.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Cocogramm подключается к вашему серверу в домашней Wi-Fi сети.</string>
 	<key>UIApplicationSceneManifest</key>

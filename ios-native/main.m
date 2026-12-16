@@ -204,7 +204,7 @@ static UIColor *CocoMuted(void) { return [UIColor colorWithRed:0.64 green:0.45 b
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url
                                                            cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                                        timeoutInterval:50];
-    [request setValue:@"Cocogramm-iOS/1.1" forHTTPHeaderField:@"User-Agent"];
+    [request setValue:@"Cocogramm-iOS/1.2" forHTTPHeaderField:@"User-Agent"];
     [self.webView loadRequest:request];
 }
 
@@ -275,6 +275,19 @@ static UIColor *CocoMuted(void) { return [UIColor colorWithRed:0.64 green:0.45 b
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
     [self loadCocogramm];
+}
+
+- (void)webView:(WKWebView *)webView
+    requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)origin
+    initiatedByFrame:(WKFrameInfo *)frame
+    type:(WKMediaCaptureType)type
+    decisionHandler:(void (^)(WKPermissionDecision decision))decisionHandler API_AVAILABLE(ios(15.0)) {
+    NSString *serverHost = [NSURL URLWithString:self.server].host;
+    if (serverHost.length > 0 && [origin.host isEqualToString:serverHost]) {
+        decisionHandler(WKPermissionDecisionGrant);
+    } else {
+        decisionHandler(WKPermissionDecisionDeny);
+    }
 }
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {

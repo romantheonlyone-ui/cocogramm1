@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
   <meta name="theme-color" content="#ff4f9a">
-  <meta name="description" content="Cocogramm — уютный розовый мессенджер с подарками. Ваш собственный сервер, настоящие люди, тёплые сообщения.">
+  <meta name="description" content="Cocogramm — уютный розовый мессенджер с подарками, звонками и push-уведомлениями. Облачный сервер, настоящие люди, тёплые сообщения.">
   <title>Cocogramm</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Cocogramm">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="styles.css?v=1.1.1">
+  <link rel="stylesheet" href="styles.css?v=1.2.0">
 </head>
 <body>
   <div class="ambient ambient-one" aria-hidden="true"></div>
@@ -25,7 +25,7 @@
     <div class="auth-hero">
       <div class="hero-orb" aria-hidden="true"></div>
       <div class="auth-brand">
-        <img src="assets/logo.svg" alt="Cocogramm" class="auth-logo">
+        <img src="assets/logo.png" alt="Cocogramm" class="auth-logo">
         <h1>Cocogramm</h1>
         <p class="auth-tagline">Мессенджер, который пахнет<br>розами и теплом.</p>
       </div>
@@ -50,7 +50,7 @@
     <div class="auth-panel">
       <div class="auth-card">
         <div class="auth-mobile-logo">
-          <img src="assets/logo.svg" alt="">
+          <img src="assets/logo.png" alt="">
           <span>Cocogramm</span>
         </div>
         <div class="auth-tabs" role="tablist">
@@ -100,7 +100,7 @@
     <div class="code-glow" aria-hidden="true"></div>
     <div class="code-wrap">
       <div class="auth-mobile-logo code-logo">
-        <img src="assets/logo.svg" alt="">
+        <img src="assets/logo.png" alt="">
         <span>Cocogramm</span>
       </div>
       <div class="code-card">
@@ -176,7 +176,7 @@
       <section class="empty-chat" id="empty-chat">
         <div class="empty-chat-inner">
           <div class="empty-logo-orb">
-            <img src="assets/logo.svg" alt="">
+            <img src="assets/logo.png" alt="">
             <span class="orbit-dot orbit-dot-one"></span>
             <span class="orbit-dot orbit-dot-two"></span>
           </div>
@@ -201,6 +201,8 @@
             </span>
           </button>
           <div class="chat-head-actions">
+            <button class="icon-btn soft hidden" id="chat-call-btn" title="Позвонить" aria-label="Позвонить"><span data-icon="phone"></span></button>
+            <button class="icon-btn soft hidden" id="chat-video-btn" title="Видеозвонок" aria-label="Видеозвонок"><span data-icon="video"></span></button>
             <button class="icon-btn soft" id="chat-gift-btn" title="Подарить" aria-label="Подарить"><span data-icon="gift"></span></button>
             <button class="icon-btn soft" id="chat-info-btn" title="Информация" aria-label="Информация"><span data-icon="info"></span></button>
           </div>
@@ -242,11 +244,25 @@
   </section>
 
   <div id="modal-root"></div>
+  <div id="call-overlay" class="call-overlay hidden" role="dialog" aria-modal="true" aria-label="Звонок">
+    <div class="call-stage">
+      <video id="call-remote-video" class="call-remote-video" autoplay playsinline></video>
+      <video id="call-local-video" class="call-local-video hidden" autoplay playsinline muted></video>
+      <div class="call-person" id="call-person">
+        <span class="avatar avatar-xl" id="call-avatar"></span>
+        <b id="call-name">Собеседник</b>
+        <span class="call-subtitle" id="call-subtitle">Cocogramm</span>
+        <span class="call-status" id="call-status">Звоним…</span>
+        <span class="call-timer" id="call-timer"></span>
+      </div>
+    </div>
+    <div class="call-actions" id="call-actions"></div>
+  </div>
   <div id="toasts" class="toasts"></div>
   <div id="confetti" class="confetti-layer" aria-hidden="true"></div>
   <div id="gift-overlay" class="gift-overlay hidden"></div>
 
-  <script src="js/config.js?v=1.1.1"></script>
-  <script type="module" src="js/app.js?v=1.1.1"></script>
+  <script src="js/config.js?v=1.2.0"></script>
+  <script type="module" src="js/app.js?v=1.2.0"></script>
 </body>
 </html>

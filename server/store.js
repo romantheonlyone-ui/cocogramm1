@@ -24,16 +24,19 @@ function defaults() {
     gifts: [],
     sessions: {},
     challenges: [],
+    pushSubscriptions: [],
+    vapid: null,
   };
 }
 
 function normalizeDb(parsed) {
   const db = Object.assign(defaults(), parsed && typeof parsed === 'object' ? parsed : {});
-  for (const key of ['users', 'chats', 'messages', 'gifts', 'challenges']) {
+  for (const key of ['users', 'chats', 'messages', 'gifts', 'challenges', 'pushSubscriptions']) {
     if (!Array.isArray(db[key])) db[key] = [];
   }
   if (!db.sessions || typeof db.sessions !== 'object' || Array.isArray(db.sessions)) db.sessions = {};
-  db.version = Math.max(2, Number(db.version) || 2);
+  if (!db.vapid || typeof db.vapid !== 'object') db.vapid = null;
+  db.version = Math.max(3, Number(db.version) || 3);
   return db;
 }
 

@@ -186,6 +186,8 @@ const state = {
   typingSentAt: 0,
   socketGeneration: 0,
   online: navigator.onLine,
+  push: { config: null, status: null, busy: false },
+  call: null,
 };
 
 let ws = null;
@@ -559,6 +561,9 @@ function updateTitle() {
   els.unreadTotal.textContent = unread > 99 ? '99+' : String(unread);
   els.unreadTotal.classList.toggle('hidden', unread === 0);
   const total = unread;
+  if (window.cocogrammDesktop?.setBadge) {
+    try { window.cocogrammDesktop.setBadge(unread); } catch (_) { /* ignore */ }
+  }
   if (els.scrollBadge && state.activeChatId) {
     const below = state.newBelow.get(state.activeChatId) || 0;
     els.scrollBadge.textContent = below > 99 ? '99+' : String(below);
@@ -621,6 +626,17 @@ function cacheEls() {
     chatTitle: $('#chat-title'),
     chatSubtitle: $('#chat-subtitle'),
     chatGiftBtn: $('#chat-gift-btn'),
+    chatCallBtn: $('#chat-call-btn'),
+    chatVideoBtn: $('#chat-video-btn'),
+    callOverlay: $('#call-overlay'),
+    callRemoteVideo: $('#call-remote-video'),
+    callLocalVideo: $('#call-local-video'),
+    callAvatar: $('#call-avatar'),
+    callName: $('#call-name'),
+    callSubtitle: $('#call-subtitle'),
+    callStatus: $('#call-status'),
+    callTimer: $('#call-timer'),
+    callActions: $('#call-actions'),
     offlineBanner: $('#offline-banner'),
     messagesScroll: $('#messages-scroll'),
     messagesList: $('#messages-list'),
@@ -873,6 +889,7 @@ function connectSocket() {
     const wasPending = state.authPending || state.codePending || state.emailPending;
     state.connected = false;
     state.connecting = false;
+    if (state.call) finishCall('Связь с сервером прервалась');
     updateConnectionUI();
     if (wasPending) toast('Связь прервалась. Попробуйте ещё раз.', 'error', 'wifi');
     scheduleReconnect();
@@ -917,6 +934,9 @@ function init() {
   setTheme(state.theme, false);
   buildEmojiPicker();
   bindEvents();
+  if (window.cocogrammDesktop?.onOpenChat) {
+    window.cocogrammDesktop.onOpenChat((chatId) => handleNotificationOpen(chatId));
+  }
 
   if (isNative) {
     const configured = normalizeServer(window.COCOGRAMM_SERVER || '');
@@ -948,6 +968,258 @@ function registerServiceWorker() {
   if (isNative || !('serviceWorker' in navigator)) return;
   if (!/^https?:$/.test(location.protocol)) return;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data?.type === 'open-chat' && event.data.chatId) {
+      handleNotificationOpen(event.data.chatId);
+    }
+  });
+}
+
+/* ---------- web push ---------- */
+
+function isElectronApp() {
+  return /Electron/i.test(navigator.userAgent || '');
+}
+
+function isIosDevice() {
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function isStandalonePwa() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    navigator.standalone === true;
+}
+
+function webPushSupported() {
+  if (isNative || isElectronApp()) return false;
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+function urlBase64ToUint8Array(base64) {
+  const clean = String(base64 || '').replace(/-/g, '+').replace(/_/g, '/');
+  const padded = clean.padEnd(Math.ceil(clean.length / 4) * 4, '=');
+  const raw = atob(padded);
+  return Uint8Array.from([...raw].map((ch) => ch.charCodeAt(0)));
+}
+
+async function loadPushConfig(force = false) {
+  if (!force && state.push.config) return state.push.config;
+  try {
+    const response = await fetch(apiUrl('/api/push/config'), { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    state.push.config = await response.json();
+  } catch (_) {
+    state.push.config = { enabled: false, publicKey: '', error: 'network' };
+  }
+  return state.push.config;
+}
+
+async function serviceWorkerRegistration() {
+  if (!('serviceWorker' in navigator)) return null;
+  try {
+    return await navigator.serviceWorker.ready;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function currentPushSubscription() {
+  const registration = await serviceWorkerRegistration();
+  if (!registration) return null;
+  try {
+    return await registration.pushManager.getSubscription();
+  } catch (_) {
+    return null;
+  }
+}
+
+async function subscribeToPush({ requestPermission = false } = {}) {
+  if (!webPushSupported()) return { state: 'unsupported' };
+  const config = await loadPushConfig();
+  if (!config?.enabled || !config.publicKey) return { state: 'disabled' };
+
+  let permission = Notification.permission;
+  if (permission === 'default') {
+    if (!requestPermission) return { state: 'permission' };
+    permission = await Notification.requestPermission();
+  }
+  if (permission !== 'granted') return { state: 'denied' };
+
+  const registration = await serviceWorkerRegistration();
+  if (!registration) return { state: 'unsupported' };
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(config.publicKey),
+    });
+  }
+  const response = await fetch(apiUrl('/api/push/subscribe'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${state.token}`,
+    },
+    body: JSON.stringify({ subscription: subscription.toJSON() }),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || 'Не удалось сохранить подписку');
+  }
+  state.push.status = { ...(state.push.status || {}), enabled: true, subscribed: true, subscriptions: 1 };
+  return { state: 'subscribed', subscription };
+}
+
+async function unsubscribeFromPush(token = state.token) {
+  if (!token || !webPushSupported()) return;
+  try {
+    const subscription = await currentPushSubscription();
+    if (!subscription) return;
+    await fetch(apiUrl('/api/push/unsubscribe'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ endpoint: subscription.endpoint }),
+    });
+  } catch (_) {
+    /* ignore */
+  }
+}
+
+async function refreshPushStatus() {
+  if (!webPushSupported()) {
+    state.push.status = { supported: false };
+    return state.push.status;
+  }
+  try {
+    const response = await fetch(apiUrl('/api/push/status'), {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${state.token}` },
+    });
+    if (response.ok) {
+      state.push.status = { supported: true, ...(await response.json()) };
+      return state.push.status;
+    }
+  } catch (_) {
+    /* ignore */
+  }
+  state.push.status = { supported: true, enabled: !!state.push.config?.enabled, unknown: true };
+  return state.push.status;
+}
+
+async function testPushNotification() {
+  if (!state.token) return;
+  const response = await fetch(apiUrl('/api/push/test'), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${state.token}`, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.sent) throw new Error(data.error || 'Не удалось отправить тестовое уведомление');
+  toast('Тестовое уведомление отправлено', 'success', 'bell');
+}
+
+function pushStatusText() {
+  if (isElectronApp()) return 'Работают, пока Cocogramm открыт или свёрнут в трей';
+  if (isNative) {
+    if (isIosDevice()) return 'В IPA нужен сайт, установленный на экран «Домой»';
+    return 'В APK уведомления работают, пока приложение открыто';
+  }
+  if (!webPushSupported()) return 'Этот браузер не поддерживает push';
+  if (isIosDevice() && !isStandalonePwa()) return 'Установите сайт на экран «Домой» — так работают push в iOS 16.4+';
+  if (Notification.permission === 'denied') return 'Запрещены в настройках браузера';
+  if (state.push.status?.subscribed) return 'Придут, даже когда Cocogramm закрыт';
+  if (Notification.permission === 'granted') return 'Разрешение есть, завершаем подписку…';
+  return 'Новые сообщения и подарки, даже когда приложение закрыто';
+}
+
+function pushActionHtml() {
+  if (isElectronApp()) return '<span class="badge mint">Включены</span>';
+  if (isNative || !webPushSupported()) return '<span class="badge">Недоступно</span>';
+  if (isIosDevice() && !isStandalonePwa()) {
+    return '<button type="button" class="btn btn-soft" style="height:32px;font-size:11px" data-install-help>Как включить</button>';
+  }
+  if (Notification.permission === 'denied') return '<span class="badge">Запрещены</span>';
+  if (state.push.status?.subscribed) {
+    return '<button type="button" class="btn btn-soft" style="height:32px;font-size:11px" data-test-push>Проверить</button>';
+  }
+  return '<button type="button" class="btn btn-soft" style="height:32px;font-size:11px" data-enable-push>Включить</button>';
+}
+
+async function refreshPushSettings() {
+  if (!state.token || !els.modalRoot) return;
+  const hint = $('#push-hint', els.modalRoot);
+  const action = $('#push-action', els.modalRoot);
+  if (!hint || !action) return;
+  await refreshPushStatus();
+  hint.textContent = pushStatusText();
+  action.innerHTML = pushActionHtml();
+  const enable = $('[data-enable-push]', els.modalRoot);
+  if (enable) enable.addEventListener('click', enablePushFromSettings);
+  const test = $('[data-test-push]', els.modalRoot);
+  if (test) test.addEventListener('click', testPushFromSettings);
+  const installHelp = $('[data-install-help]', els.modalRoot);
+  if (installHelp && action.contains(installHelp)) installHelp.addEventListener('click', () => openInstallHelp());
+}
+
+async function enablePushFromSettings(event) {
+  const button = event?.currentTarget;
+  if (button) button.disabled = true;
+  if (state.push.busy) return;
+  state.push.busy = true;
+  try {
+    const result = await subscribeToPush({ requestPermission: true });
+    if (result.state === 'subscribed') toast('Push-уведомления включены', 'success', 'bell');
+    else if (result.state === 'denied') toast('Уведомления не разрешены. Откройте настройки браузера.', 'error', 'bell-off');
+    else if (result.state === 'disabled') toast('Сервер пока не поддерживает push', 'error', 'bell-off');
+    else if (result.state === 'unsupported') toast('Этот браузер не поддерживает push', 'error', 'bell-off');
+  } catch (error) {
+    toast(error.message || 'Не удалось включить уведомления', 'error', 'bell-off');
+  } finally {
+    state.push.busy = false;
+    if (button) button.disabled = false;
+    refreshPushSettings();
+  }
+}
+
+async function testPushFromSettings(event) {
+  const button = event?.currentTarget;
+  if (button) button.disabled = true;
+  try {
+    await testPushNotification();
+  } catch (error) {
+    toast(error.message || 'Не удалось отправить тест', 'error', 'bell-off');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function handleNotificationOpen(chatId) {
+  if (!chatId) return;
+  if (!state.authed || !state.chats.has(chatId)) {
+    state.pendingChatOpen = chatId;
+    return;
+  }
+  openChat(chatId);
+}
+
+function openRequestedChatFromUrl() {
+  const requested = state.pendingChatOpen || new URLSearchParams(location.search).get('chat');
+  if (!requested) return false;
+  state.pendingChatOpen = null;
+  if (!state.chats.has(requested)) return false;
+  openChat(requested);
+  try {
+    const url = new URL(location.href);
+    url.searchParams.delete('chat');
+    history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch (_) {
+    /* ignore */
+  }
+  return true;
 }
 
 /* ---------- auth flow ---------- */
@@ -1049,7 +1321,9 @@ function handleAuthFailure(message) {
 }
 
 function logout() {
+  const oldToken = state.token;
   if (state.token) send({ type: 'logout' });
+  unsubscribeFromPush(oldToken).catch(() => {});
   storage.remove(KEYS.token);
   state.token = '';
   state.authChallenge = null;
@@ -1566,6 +1840,33 @@ function handleEvent(message) {
     case 'typing':
       handleTyping(message);
       break;
+    case 'call:incoming':
+      handleIncomingCall(message);
+      break;
+    case 'call:accepted':
+      handleCallAccepted(message);
+      break;
+    case 'call:signal':
+      handleCallSignal(message);
+      break;
+    case 'call:declined':
+      finishCall(message.reason === 'declined' ? 'Звонок отклонён' : 'Звонок завершён');
+      break;
+    case 'call:cancelled':
+      finishCall('Звонок отменён');
+      break;
+    case 'call:end':
+      finishCall(message.reason === 'timeout' ? 'Нет ответа' : message.reason === 'offline' ? 'Собеседник вышел из сети' : 'Звонок завершён');
+      break;
+    case 'call:unavailable':
+      finishCall('Пользователь не в сети');
+      break;
+    case 'call:busy':
+      finishCall('Пользователь уже разговаривает');
+      break;
+    case 'call:error':
+      finishCall(message.message || 'Не удалось позвонить');
+      break;
     case 'coins':
       handleCoins(message);
       break;
@@ -1652,6 +1953,12 @@ function onReady(data) {
     setTimeout(() => openWelcome(), 500);
   }
   if (!wasAuthed) playChime('message');
+  setTimeout(() => {
+    openRequestedChatFromUrl();
+    if (webPushSupported() && Notification.permission === 'granted' && state.token) {
+      subscribeToPush().catch(() => {});
+    }
+  }, 400);
 }
 
 /* ---------- chat loading ---------- */
@@ -2155,6 +2462,9 @@ function renderChatHeader() {
   els.chatSubtitle.textContent = subtitle;
   els.chatSubtitle.className = subtitleClass;
   els.chatGiftBtn.classList.toggle('hidden', chat.type !== 'dm');
+  const canCall = chat.type === 'dm' && !!(els.chatCallBtn || els.chatVideoBtn);
+  if (els.chatCallBtn) els.chatCallBtn.classList.toggle('hidden', !canCall);
+  if (els.chatVideoBtn) els.chatVideoBtn.classList.toggle('hidden', !canCall);
 }
 
 function linkify(raw) {
@@ -2389,8 +2699,6 @@ function updateScrollWidgets() {
 }
 
 function showNotification(message, chat) {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  if (document.visibilityState === 'visible' && document.hasFocus() && state.activeChatId === chat.id) return;
   if (!message || message.kind === 'system') return;
   const sender = message.senderId ? userById(message.senderId) : null;
   const title = chat.type === 'group'
@@ -2398,6 +2706,19 @@ function showNotification(message, chat) {
     : sender?.name || 'Cocogramm';
   let body = messagePreviewText(message);
   if (body.length > 140) body = `${body.slice(0, 137)}…`;
+
+  if (window.cocogrammDesktop?.notify) {
+    if (document.visibilityState === 'visible' && document.hasFocus() && state.activeChatId === chat.id) return;
+    try { window.cocogrammDesktop.notify({ title, body, chatId: chat.id }); } catch (_) { /* ignore */ }
+    return;
+  }
+
+  // Когда работает Web Push, системные уведомления показывает service worker.
+  // Так не бывает дублей и работает фоновая вкладка на Android.
+  if (state.push.status?.subscribed && 'serviceWorker' in navigator) return;
+
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (document.visibilityState === 'visible' && document.hasFocus() && state.activeChatId === chat.id) return;
   try {
     const note = new Notification(title, {
       body,
@@ -2415,6 +2736,522 @@ function showNotification(message, chat) {
   } catch (_) {
     /* ignore */
   }
+}
+
+/* ---------- звонки ---------- */
+
+let callRingTimer = null;
+let callHideTimer = null;
+
+const CALL_ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  {
+    urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443'],
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+];
+
+function callPeer(chatId) {
+  const chat = state.chats.get(chatId);
+  if (!chat || chat.type !== 'dm') return null;
+  return otherMember(chat);
+}
+
+function callStateText(call) {
+  if (!call) return '';
+  if (call.status === 'ringing') {
+    return call.direction === 'incoming' ? 'Входящий звонок' : 'Звоним…';
+  }
+  if (call.status === 'connecting') return 'Соединяем…';
+  if (call.status === 'active') return 'Соединено';
+  return '';
+}
+
+function callActionButton(action, iconName, label, extraClass = '') {
+  return `<button type="button" class="call-btn ${extraClass}" data-call-action="${action}" aria-label="${esc(label)}">
+    <span class="call-btn-circle">${icon(iconName, 24)}</span>
+    <span>${esc(label)}</span>
+  </button>`;
+}
+
+function renderCallUI() {
+  const call = state.call;
+  if (!call || !els.callOverlay) return;
+  const peer = userById(call.peerId) || call.peer || {};
+  setAvatar(els.callAvatar, peer, 'avatar-xl');
+  els.callName.textContent = peer.name || 'Собеседник';
+  els.callSubtitle.textContent = call.video ? 'Видеозвонок Cocogramm' : 'Аудиозвонок Cocogramm';
+  const statusText = call.status === 'ended' ? (call.endText || 'Звонок завершён') : callStateText(call);
+  els.callStatus.textContent = statusText;
+  els.callStatus.classList.toggle('pulse', call.status === 'ringing' || call.status === 'connecting');
+  els.callOverlay.classList.toggle('voice-call', !call.video);
+  const showRemote = call.video && call.status === 'active' && !!call.remoteStream;
+  els.callOverlay.classList.toggle('video-active', showRemote);
+  els.callLocalVideo.classList.toggle('hidden', !(call.video && !!call.localStream));
+  els.callTimer.textContent = call.status === 'active' ? formatCallDuration(Date.now() - (call.startedAt || Date.now())) : '';
+
+  let actions = '';
+  if (call.status === 'ringing' && call.direction === 'incoming') {
+    actions = callActionButton('decline', 'phone-off', 'Отклонить', 'decline') +
+      callActionButton('accept', 'phone', 'Ответить', 'accept');
+  } else if (call.status === 'ringing') {
+    actions = callActionButton('hangup', 'phone-off', 'Отменить', 'decline');
+  } else if (call.status === 'connecting') {
+    actions = callActionButton('hangup', 'phone-off', 'Завершить', 'decline');
+  } else if (call.status === 'active') {
+    actions = callActionButton('mute', call.muted ? 'mic-off' : 'mic', call.muted ? 'Вкл. микрофон' : 'Микрофон', call.muted ? 'muted' : '');
+    if (call.video) {
+      actions += callActionButton('camera', call.cameraOff ? 'video-off' : 'video', call.cameraOff ? 'Вкл. камеру' : 'Камера', call.cameraOff ? 'muted' : '');
+    }
+    actions += callActionButton('hangup', 'phone-off', 'Завершить', 'decline');
+  }
+  els.callActions.innerHTML = actions;
+}
+
+function formatCallDuration(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (minutes >= 60) {
+    const hours = Math.floor(minutes / 60);
+    return `${hours}:${String(minutes % 60).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function playCallTone(notes, volume = 0.045) {
+  if (!state.sound) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    notes.forEach((freq, index) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const start = now + index * 0.16;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.38);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.45);
+    });
+  } catch (_) {
+    /* ignore */
+  }
+}
+
+function startCallRing(mode) {
+  stopCallRing();
+  const ring = () => {
+    if (!state.call) return;
+    if (mode === 'incoming') {
+      playCallTone([880, 660, 880], 0.055);
+      try { navigator.vibrate?.([240, 120, 240]); } catch (_) { /* ignore */ }
+    } else {
+      playCallTone([440, 520], 0.03);
+    }
+  };
+  ring();
+  callRingTimer = setInterval(ring, mode === 'incoming' ? 2000 : 3800);
+}
+
+function stopCallRing() {
+  if (callRingTimer) clearInterval(callRingTimer);
+  callRingTimer = null;
+}
+
+function stopCallMedia(call) {
+  if (!call) return;
+  if (call.pc) {
+    try {
+      call.pc.onicecandidate = null;
+      call.pc.ontrack = null;
+      call.pc.onconnectionstatechange = null;
+      call.pc.close();
+    } catch (_) { /* ignore */ }
+    call.pc = null;
+  }
+  for (const track of call.localStream?.getTracks?.() || []) {
+    try { track.stop(); } catch (_) { /* ignore */ }
+  }
+  call.localStream = null;
+  call.remoteStream = null;
+  call.pendingSignals = [];
+  call.pendingCandidates = [];
+  if (els.callLocalVideo) els.callLocalVideo.srcObject = null;
+  if (els.callRemoteVideo) els.callRemoteVideo.srcObject = null;
+}
+
+function hideCallOverlay() {
+  if (!els.callOverlay) return;
+  els.callOverlay.classList.add('hidden');
+  els.callOverlay.classList.remove('video-active', 'voice-call');
+  els.callActions.innerHTML = '';
+  els.callTimer.textContent = '';
+  els.callStatus.textContent = '';
+}
+
+function startCall(video = false) {
+  if (state.call) {
+    toast('Вы уже в звонке', 'info', 'phone');
+    return;
+  }
+  if (!state.activeChatId) return;
+  const chat = state.chats.get(state.activeChatId);
+  const peer = chat && chat.type === 'dm' ? otherMember(chat) : null;
+  if (!chat || chat.type !== 'dm' || !peer) {
+    toast('Звонки доступны в личном чате', 'info', 'phone');
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') {
+    toast('Это устройство не поддерживает звонки', 'error', 'phone-off');
+    return;
+  }
+  const callId = (crypto.randomUUID && crypto.randomUUID()) || `call-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  clearTimeout(callHideTimer);
+  state.call = {
+    id: callId,
+    chatId: chat.id,
+    peerId: peer.id,
+    peer,
+    video: !!video,
+    direction: 'outgoing',
+    status: 'ringing',
+    muted: false,
+    cameraOff: false,
+    localStream: null,
+    remoteStream: null,
+    pc: null,
+    pendingSignals: [],
+    pendingCandidates: [],
+    prepared: false,
+    startedAt: 0,
+    timerInterval: null,
+    timeoutTimer: setTimeout(() => {
+      if (state.call?.id === callId && state.call.status === 'ringing') {
+        send({ type: 'call:cancel', callId });
+        finishCall('Нет ответа');
+      }
+    }, 50000),
+  };
+  els.callOverlay.classList.remove('hidden');
+  renderCallUI();
+  startCallRing('outgoing');
+  send({ type: 'call:invite', chatId: chat.id, callId, video: !!video });
+}
+
+function handleIncomingCall(message) {
+  if (!message?.callId) return;
+  if (state.call) {
+    send({ type: 'call:decline', callId: message.callId });
+    toast('Уже идёт другой звонок', 'info', 'phone');
+    return;
+  }
+  const peer = message.from || userById(message.fromUserId) || {};
+  clearTimeout(callHideTimer);
+  state.call = {
+    id: message.callId,
+    chatId: message.chatId,
+    peerId: peer.id,
+    peer,
+    video: !!message.video,
+    direction: 'incoming',
+    status: 'ringing',
+    muted: false,
+    cameraOff: false,
+    localStream: null,
+    remoteStream: null,
+    pc: null,
+    pendingSignals: [],
+    pendingCandidates: [],
+    prepared: false,
+    startedAt: 0,
+    timerInterval: null,
+    timeoutTimer: setTimeout(() => {
+      if (state.call?.id === message.callId && state.call.status === 'ringing') {
+        send({ type: 'call:decline', callId: message.callId });
+        finishCall('Пропущенный звонок');
+      }
+    }, 55000),
+  };
+  els.callOverlay.classList.remove('hidden');
+  renderCallUI();
+  startCallRing('incoming');
+  notifyIncomingCall(state.call, peer);
+}
+
+function notifyIncomingCall(call, peer) {
+  const title = call.video ? 'Входящий видеозвонок' : 'Входящий звонок';
+  const body = `${peer.name || 'Собеседник'} звонит в Cocogramm`;
+  if (window.cocogrammDesktop?.notify) {
+    try { window.cocogrammDesktop.notify({ title, body, chatId: call.chatId }); } catch (_) { /* ignore */ }
+    return;
+  }
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  if (document.visibilityState === 'visible' && document.hasFocus()) return;
+  try {
+    const note = new Notification(title, {
+      body,
+      icon: 'assets/icon-192.png',
+      badge: 'assets/icon-192.png',
+      tag: `cocogramm-call-${call.id}`,
+      silent: true,
+    });
+    note.onclick = () => {
+      window.focus();
+      if (state.chats.has(call.chatId)) openChat(call.chatId);
+      note.close();
+    };
+  } catch (_) {
+    /* ignore */
+  }
+}
+
+function sendCallSignal(call, data) {
+  if (!call || !state.call || state.call.id !== call.id) return;
+  send({ type: 'call:signal', callId: call.id, data });
+}
+
+function createCallPeerConnection(call) {
+  const pc = new RTCPeerConnection({ iceServers: CALL_ICE_SERVERS, bundlePolicy: 'max-bundle' });
+  call.pc = pc;
+  for (const track of call.localStream?.getTracks?.() || []) {
+    pc.addTrack(track, call.localStream);
+  }
+  pc.onicecandidate = (event) => {
+    if (event.candidate) sendCallSignal(call, { candidate: event.candidate.toJSON?.() || event.candidate });
+  };
+  pc.ontrack = (event) => {
+    if (!state.call || state.call.id !== call.id) return;
+    const stream = event.streams?.[0];
+    if (stream) {
+      call.remoteStream = stream;
+      els.callRemoteVideo.srcObject = stream;
+      els.callRemoteVideo.play?.().catch(() => {});
+    }
+    if (call.status !== 'active') markCallActive(call);
+    renderCallUI();
+  };
+  pc.onconnectionstatechange = () => {
+    if (!state.call || state.call.id !== call.id) return;
+    if (pc.connectionState === 'connected') markCallActive(call);
+    if (pc.connectionState === 'failed') finishCall('Связь прервалась');
+  };
+  return pc;
+}
+
+async function prepareCallMedia(call) {
+  if (call.prepared || !state.call || state.call.id !== call.id) return;
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+    video: call.video ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } : false,
+  });
+  if (!state.call || state.call.id !== call.id) {
+    stream.getTracks().forEach((track) => track.stop());
+    return;
+  }
+  call.localStream = stream;
+  els.callLocalVideo.srcObject = stream;
+  createCallPeerConnection(call);
+  call.prepared = true;
+  const queued = call.pendingSignals.splice(0);
+  for (const data of queued) {
+    await applyCallSignal(call, data);
+  }
+  renderCallUI();
+}
+
+async function makeCallOffer(call) {
+  if (!call.pc || !state.call || state.call.id !== call.id) return;
+  const offer = await call.pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: call.video });
+  await call.pc.setLocalDescription(offer);
+  sendCallSignal(call, { description: call.pc.localDescription });
+}
+
+async function flushCallCandidates(call) {
+  if (!call.pc || !call.pc.remoteDescription) return;
+  const queued = call.pendingCandidates.splice(0);
+  for (const candidate of queued) {
+    try {
+      await call.pc.addIceCandidate(candidate);
+    } catch (_) {
+      /* ignore */
+    }
+  }
+}
+
+async function applyCallSignal(call, data) {
+  if (!data || !call.pc || !state.call || state.call.id !== call.id) return;
+  try {
+    if (data.description) {
+      const description = data.description;
+      if (description.type === 'offer') {
+        await call.pc.setRemoteDescription(description);
+        await flushCallCandidates(call);
+        const answer = await call.pc.createAnswer();
+        await call.pc.setLocalDescription(answer);
+        sendCallSignal(call, { description: call.pc.localDescription });
+      } else if (description.type === 'answer') {
+        await call.pc.setRemoteDescription(description);
+        await flushCallCandidates(call);
+      }
+    } else if (data.candidate) {
+      if (!call.pc.remoteDescription) {
+        call.pendingCandidates.push(data.candidate);
+        return;
+      }
+      try {
+        await call.pc.addIceCandidate(data.candidate);
+      } catch (_) {
+        /* поздний ICE — не критично */
+      }
+    }
+  } catch (error) {
+    console.warn('[call] signal', error.message);
+  }
+}
+
+function handleCallSignal(message) {
+  const call = state.call;
+  if (!call || call.id !== message.callId || !message.data) return;
+  if (!call.pc) {
+    call.pendingSignals.push(message.data);
+    return;
+  }
+  applyCallSignal(call, message.data);
+}
+
+async function acceptCall() {
+  const call = state.call;
+  if (!call || call.direction !== 'incoming' || call.status !== 'ringing') return;
+  call.status = 'connecting';
+  renderCallUI();
+  stopCallRing();
+  send({ type: 'call:accept', callId: call.id });
+  try {
+    await prepareCallMedia(call);
+  } catch (error) {
+    send({ type: 'call:end', callId: call.id });
+    finishCall(callMediaErrorText(error));
+  }
+}
+
+async function handleCallAccepted(message) {
+  const call = state.call;
+  if (!call || call.id !== message.callId || call.direction !== 'outgoing') return;
+  call.status = 'connecting';
+  renderCallUI();
+  stopCallRing();
+  try {
+    await prepareCallMedia(call);
+    await makeCallOffer(call);
+  } catch (error) {
+    send({ type: 'call:end', callId: call.id });
+    finishCall(callMediaErrorText(error));
+  }
+}
+
+function callMediaErrorText(error) {
+  const name = error?.name || '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Разрешите доступ к микрофону и камере';
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'Микрофон или камера не найдены';
+  if (name === 'NotReadableError') return 'Микрофон или камера заняты другим приложением';
+  if (name === 'OverconstrainedError') return 'Камера не поддерживает нужный формат';
+  return 'Не удалось получить доступ к микрофону';
+}
+
+function markCallActive(call) {
+  if (!call || call.status === 'active' || !state.call || state.call.id !== call.id) return;
+  call.status = 'active';
+  call.startedAt = Date.now();
+  stopCallRing();
+  if (call.timerInterval) clearInterval(call.timerInterval);
+  call.timerInterval = setInterval(() => {
+    if (state.call?.id === call.id) {
+      els.callTimer.textContent = formatCallDuration(Date.now() - call.startedAt);
+    }
+  }, 1000);
+  renderCallUI();
+}
+
+function toggleCallMute() {
+  const call = state.call;
+  if (!call?.localStream) return;
+  call.muted = !call.muted;
+  call.localStream.getAudioTracks().forEach((track) => { track.enabled = !call.muted; });
+  renderCallUI();
+}
+
+function toggleCallCamera() {
+  const call = state.call;
+  if (!call?.localStream) return;
+  call.cameraOff = !call.cameraOff;
+  call.localStream.getVideoTracks().forEach((track) => { track.enabled = !call.cameraOff; });
+  els.callLocalVideo.classList.toggle('hidden', call.cameraOff);
+  renderCallUI();
+}
+
+function hangUpCall() {
+  const call = state.call;
+  if (!call) return;
+  if (call.status === 'ringing' && call.direction === 'outgoing') {
+    send({ type: 'call:cancel', callId: call.id });
+    finishCall('Звонок отменён');
+    return;
+  }
+  if (call.status === 'ringing' && call.direction === 'incoming') {
+    send({ type: 'call:decline', callId: call.id });
+    finishCall('Звонок отклонён');
+    return;
+  }
+  send({ type: 'call:end', callId: call.id });
+  finishCall('Звонок завершён');
+}
+
+function finishCall(text) {
+  const call = state.call;
+  if (!call) {
+    hideCallOverlay();
+    return;
+  }
+  state.call = null;
+  clearTimeout(call.timeoutTimer);
+  if (call.timerInterval) clearInterval(call.timerInterval);
+  stopCallRing();
+  stopCallMedia(call);
+  clearTimeout(callHideTimer);
+  if (els.callOverlay) {
+    els.callOverlay.classList.remove('video-active');
+    els.callStatus.classList.remove('pulse');
+    els.callStatus.textContent = text || 'Звонок завершён';
+    els.callTimer.textContent = '';
+    els.callActions.innerHTML = '';
+  }
+  if (text) toast(text, 'info', 'phone-off');
+  callHideTimer = setTimeout(hideCallOverlay, 1200);
+}
+
+function bindCallEvents() {
+  if (!els.callActions) return;
+  els.callActions.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-call-action]');
+    if (!button) return;
+    const action = button.dataset.callAction;
+    if (action === 'accept') acceptCall();
+    else if (action === 'decline' || action === 'hangup') hangUpCall();
+    else if (action === 'mute') toggleCallMute();
+    else if (action === 'camera') toggleCallCamera();
+  });
 }
 
 /* ---------- money & gifts UI ---------- */
@@ -2871,6 +3708,9 @@ function bindEvents() {
   $('#chat-peer-btn').addEventListener('click', openChatInfo);
   $('#chat-info-btn').addEventListener('click', openChatInfo);
   $('#chat-gift-btn').addEventListener('click', () => openShop(state.activeChatId));
+  $('#chat-call-btn').addEventListener('click', () => startCall(false));
+  $('#chat-video-btn').addEventListener('click', () => startCall(true));
+  bindCallEvents();
 
   els.sendBtn.addEventListener('click', sendCurrentMessage);
   els.messageInput.addEventListener('input', () => {
@@ -3433,10 +4273,10 @@ function openSettings() {
       </div>
       <div class="setting-row">
         <span class="setting-icon">${icon('bell', 19)}</span>
-        <span class="setting-info"><b>Уведомления</b><span>${esc(notify.hint)}</span></span>
-        ${notify.state === 'default'
-          ? `<button type="button" class="btn btn-soft" style="height:32px;font-size:11px" data-request-notifications>Включить</button>`
-          : `<span class="badge ${notify.state === 'granted' ? 'mint' : ''}">${esc(notify.label)}</span>`}
+        <span class="setting-info"><b>Push-уведомления</b><span id="push-hint">${esc(notify.hint)}</span></span>
+        <span id="push-action">${notify.state === 'default'
+          ? '<button type="button" class="btn btn-soft" style="height:32px;font-size:11px" data-request-notifications>Включить</button>'
+          : `<span class="badge ${notify.state === 'granted' ? 'mint' : ''}">${esc(notify.label)}</span>`}</span>
       </div>
       <div class="setting-row">
         <span class="setting-icon">${icon('sparkles', 19)}</span>
@@ -3453,7 +4293,7 @@ function openSettings() {
     <div class="profile-section">
       <h4>О Cocogramm</h4>
       <div class="server-card">
-        <b>${icon('heart', 14)} Cocogramm · ${esc(state.serverInfo?.version || '1.1.1')}</b>
+        <b>${icon('heart', 14)} Cocogramm · ${esc(state.serverInfo?.version || '1.2.0')}</b>
         <div class="server-stats">
           <span><b>${state.serverInfo?.users ?? state.users.size}</b> ${plural(state.serverInfo?.users ?? state.users.size, ['человек', 'человека', 'человек'])}</span>
           <span><b>${state.serverInfo?.online ?? [...state.users.values()].filter((u) => u.online).length}</b> в сети</span>
@@ -3518,25 +4358,12 @@ function openSettings() {
     }
     toast(state.sound ? 'Звуки включены' : 'Звуки выключены', 'success', state.sound ? 'bell' : 'bell-off');
   });
-  bind('[data-request-notifications]', 'click', async () => {
-    if (!('Notification' in window)) return;
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission === 'granted') {
-        toast('Уведомления включены', 'success', 'bell');
-        playChime('message');
-      } else {
-        toast('Уведомления не разрешены', 'error', 'bell-off');
-      }
-      openSettings();
-    } catch (_) {
-      toast('Не удалось запросить разрешение', 'error');
-    }
-  });
+  bind('[data-request-notifications]', 'click', (event) => enablePushFromSettings(event));
   bind('[data-open-invite]', 'click', () => openInvite());
   els.modalRoot.querySelectorAll('[data-copy]').forEach((button) => {
     button.addEventListener('click', () => copyText(button.dataset.copy, 'Адрес скопирован'));
   });
+  if (state.token) refreshPushSettings();
 }
 
 function openInstallHelp() {
@@ -3551,17 +4378,21 @@ function openInstallHelp() {
       </a>
       <a class="setting-row" href="${esc(download('Cocogramm.apk'))}" download>
         <span class="setting-icon">${icon('sparkles', 19)}</span>
-        <span class="setting-info"><b>Android · APK</b><span>Скачайте и установите. Сервер подключится автоматически.</span></span>
+        <span class="setting-info"><b>Android · APK</b><span>Открывается через Chrome: push-уведомления, звонки и подарки.</span></span>
         ${icon('chevron-right', 16)}
       </a>
       <a class="setting-row" href="${esc(download('Cocogramm-unsigned.ipa'))}" download>
         <span class="setting-icon">${icon('heart', 19)}</span>
-        <span class="setting-info"><b>iPhone · IPA</b><span>Unsigned IPA. Подпишите своим Apple ID через Sideloadly или AltStore.</span></span>
+        <span class="setting-info"><b>iPhone · IPA</b><span>Unsigned IPA для чатов и звонков. Для push добавьте сайт на экран «Домой».</span></span>
         ${icon('chevron-right', 16)}
       </a>
       <div class="setting-row">
         <span class="setting-icon">${icon('server', 19)}</span>
-        <span class="setting-info"><b>Или просто сайт</b><span>Откройте Cocogramm в Safari и добавьте на экран «Домой» — работает как приложение, без подписи.</span></span>
+        <span class="setting-info"><b>Или просто сайт</b><span>В Safari: «Поделиться» → «На экран Домой». Push работают на iOS 16.4+.</span></span>
+      </div>
+      <div class="setting-row">
+        <span class="setting-icon">${icon('phone', 19)}</span>
+        <span class="setting-info"><b>Звонки</b><span>Откройте личный чат и нажмите телефон или камеру. Разрешите микрофон и камеру.</span></span>
       </div>
       <div class="setting-row">
         <span class="setting-icon">${icon('shield', 19)}</span>
@@ -3638,7 +4469,7 @@ function openWelcome() {
   const body = `
     <div class="gift-detail" style="padding-top:4px">
       <div class="gift-detail-art" style="--gift-wash:linear-gradient(135deg,#ffe3ee,#ffc9e1)">
-        <img src="assets/logo.svg" alt="">
+        <img src="assets/logo.png" alt="">
       </div>
       <h3 style="margin-top:4px">Привет, ${esc(state.me.name)}!</h3>
       <p class="gift-desc">Добро пожаловать в Cocogramm — ваш личный розовый мессенджер. Здесь только настоящие люди и очень тёплые подарки.</p>

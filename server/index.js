@@ -11,7 +11,14 @@ const { openStorage } = require('./store');
 const mailer = require('./mailer');
 const { GIFTS_PUBLIC, getGift, giftPublic } = require('./gifts');
 
-const VERSION = '1.1.1';
+let webpush = null;
+try {
+  webpush = require('web-push');
+} catch (error) {
+  console.warn(`[push] web-push не загружен: ${error.message}`);
+}
+
+const VERSION = '1.2.0';
 const DEFAULT_PORT = Number(process.env.COCOGRAMM_PORT || process.env.PORT || 8787);
 const START_COINS = 2000;
 const BONUS_AMOUNT = 250;
@@ -28,6 +35,8 @@ const CODE_MAX_PER_HOUR = 10;
 // может спокойно заполнять форму входа, а письмо с кодом успевает уйти.
 const AUTH_TIMEOUT = 10 * 60 * 1000;
 const AUTH_CHALLENGE_TIMEOUT = 15 * 60 * 1000;
+const MAX_PUSH_SUBSCRIPTIONS = 12;
+const PUSH_TTL = 6 * 60 * 60;
 const PROMOS = {
   COCO2026: 5000,
   PINKLOVE: 2500,
@@ -251,6 +260,168 @@ async function startServer(options = {}) {
   const findMessage = (id) => db.messages.find((m) => m.id === id) || null;
   const chatMessages = (chatId) => db.messages.filter((m) => m.chatId === chatId).sort((a, b) => a.createdAt - b.createdAt);
   const isOnline = (userId) => (userSockets.get(userId)?.size || 0) > 0;
+  let pushReady = false;
+
+  function pushSubject() {
+    const explicit = String(process.env.VAPID_SUBJECT || '').trim();
+    if (explicit) return explicit;
+    const publicUrl = String(process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+    if (/^https?:\/\//i.test(publicUrl)) return publicUrl;
+    const mail = String(process.env.MAIL_FROM || '').trim();
+    if (mailer.validEmail(mail)) return `mailto:${mail}`;
+    return 'mailto:hello@cocogramm.app';
+  }
+
+  function initPush() {
+    if (!webpush) return false;
+    const envPublic = String(process.env.VAPID_PUBLIC_KEY || '').trim();
+    const envPrivate = String(process.env.VAPID_PRIVATE_KEY || '').trim();
+    let config = db.vapid && typeof db.vapid === 'object' ? db.vapid : null;
+
+    if (envPublic && envPrivate) {
+      config = { ...(config || {}), publicKey: envPublic, privateKey: envPrivate, subject: config?.subject || pushSubject() };
+      db.vapid = config;
+      store.saveSoon();
+    } else if (!config?.publicKey || !config?.privateKey) {
+      const keys = webpush.generateVAPIDKeys();
+      config = { publicKey: keys.publicKey, privateKey: keys.privateKey, subject: pushSubject(), createdAt: now() };
+      db.vapid = config;
+      store.saveSoon();
+    }
+    if (!config.subject) {
+      config.subject = pushSubject();
+      store.saveSoon();
+    }
+    try {
+      webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
+      pushReady = true;
+    } catch (error) {
+      pushReady = false;
+      console.error(`[push] Не удалось включить Web Push: ${error.message}`);
+    }
+    return pushReady;
+  }
+
+  function requestUser(req) {
+    const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const session = token ? db.sessions[token] : null;
+    if (!session || now() - session.createdAt > SESSION_TTL) return null;
+    const user = findUserById(session.userId);
+    if (!user) return null;
+    return { user, session, token };
+  }
+
+  async function readJsonBody(req, limit = 64 * 1024) {
+    const raw = await readBody(req, limit);
+    if (!raw.length) return {};
+    try {
+      return JSON.parse(raw.toString('utf8'));
+    } catch (_) {
+      throw Object.assign(new Error('Некорректный JSON'), { status: 400 });
+    }
+  }
+
+  function normalizePushSubscription(body) {
+    const source = body && body.subscription && typeof body.subscription === 'object' ? body.subscription : body;
+    const endpoint = String(source?.endpoint || '').trim();
+    const keys = source?.keys && typeof source.keys === 'object' ? source.keys : {};
+    const p256dh = String(keys.p256dh || source?.p256dh || '').trim();
+    const auth = String(keys.auth || source?.auth || '').trim();
+    let parsed;
+    try {
+      parsed = new URL(endpoint);
+    } catch (_) {
+      parsed = null;
+    }
+    if (!parsed || parsed.protocol !== 'https:' || endpoint.length > 2048) {
+      throw Object.assign(new Error('Некорректная подписка на уведомления'), { status: 400 });
+    }
+    if (!/^[A-Za-z0-9_-]{20,200}$/.test(p256dh) || !/^[A-Za-z0-9_-]{8,100}$/.test(auth)) {
+      throw Object.assign(new Error('Некорректные ключи подписки'), { status: 400 });
+    }
+    return { endpoint, p256dh, auth };
+  }
+
+  async function sendPushToUser(userId, payload) {
+    if (!pushReady) return { sent: 0, failed: 0 };
+    const subscriptions = db.pushSubscriptions.filter((item) => item && item.userId === userId);
+    if (!subscriptions.length) return { sent: 0, failed: 0 };
+
+    let sent = 0;
+    let failed = 0;
+    let changed = false;
+    await Promise.all(
+      subscriptions.map(async (subscription) => {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: subscription.endpoint,
+              keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+            },
+            JSON.stringify(payload),
+            { TTL: PUSH_TTL, urgency: 'high' },
+          );
+          subscription.lastUsedAt = now();
+          subscription.lastError = 0;
+          sent += 1;
+          changed = true;
+        } catch (error) {
+          failed += 1;
+          subscription.lastError = Number(error.statusCode) || 1;
+          if (error.statusCode === 404 || error.statusCode === 410) {
+            db.pushSubscriptions = db.pushSubscriptions.filter((item) => item !== subscription);
+            changed = true;
+          }
+        }
+      }),
+    );
+    if (changed) store.saveSoon();
+    return { sent, failed };
+  }
+
+  function maybePushMessage(message, chat) {
+    if (!pushReady || !message || message.kind === 'system' || !message.senderId) return;
+    const sender = findUserById(message.senderId);
+    if (!sender) return;
+    const recipients = chat.memberIds.filter((id) => id !== message.senderId);
+    if (!recipients.length) return;
+
+    const gift = message.giftId ? getGift(message.giftId) : null;
+    const attachments = message.attachments || [];
+    let body = message.text || '';
+    if (message.kind === 'gift') {
+      body = `🎁 Подарок: ${gift?.name || 'сюрприз'}${body ? ` — ${body}` : ''}`;
+    } else if (!body && attachments.length) {
+      body = attachments[0].kind === 'image' ? '📷 Фотография' : `📎 ${attachments[0].name || 'Файл'}`;
+    }
+    body = body.slice(0, 180);
+    if (!body) body = 'Новое сообщение';
+
+    const title = chat.type === 'group'
+      ? `${sender.name} · ${chat.title || 'Группа'}`
+      : sender.name;
+    const payload = {
+      title,
+      body,
+      icon: '/assets/icon-192.png',
+      badge: '/assets/icon-192.png',
+      tag: `chat-${chat.id}`,
+      renotify: true,
+      data: {
+        chatId: chat.id,
+        messageId: message.id,
+        url: `/?chat=${encodeURIComponent(chat.id)}`,
+        at: now(),
+      },
+    };
+    for (const userId of recipients) {
+      sendPushToUser(userId, payload).catch((error) => {
+        console.error(`[push] ${userId}: ${error.message}`);
+      });
+    }
+  }
+
+  initPush();
 
   function publicUser(user, viewerId) {
     return {
@@ -440,6 +611,7 @@ async function startServer(options = {}) {
           version: VERSION,
           storage: store.kind,
           email: mailer.enabled(),
+          push: pushReady,
         });
         return;
       }
@@ -456,8 +628,123 @@ async function startServer(options = {}) {
           gifts: GIFTS_PUBLIC.length,
           storage: store.kind,
           email: mailer.enabled(),
+          push: pushReady,
           startedAt,
         });
+        return;
+      }
+
+      if (pathname === '/api/push/config') {
+        json(res, 200, {
+          ok: true,
+          enabled: pushReady,
+          publicKey: db.vapid?.publicKey || '',
+          subject: db.vapid?.subject || '',
+        });
+        return;
+      }
+
+      if (pathname === '/api/push/status') {
+        const auth = requestUser(req);
+        if (!auth) {
+          json(res, 401, { error: 'Нужно войти в аккаунт' });
+          return;
+        }
+        const count = db.pushSubscriptions.filter((item) => item.userId === auth.user.id).length;
+        json(res, 200, {
+          ok: true,
+          enabled: pushReady,
+          subscribed: count > 0,
+          subscriptions: count,
+          publicKey: db.vapid?.publicKey || '',
+        });
+        return;
+      }
+
+      if (pathname === '/api/push/subscribe' || pathname === '/api/push/unsubscribe') {
+        if (req.method !== 'POST') {
+          json(res, 405, { error: 'Нужен POST' });
+          return;
+        }
+        const auth = requestUser(req);
+        if (!auth) {
+          json(res, 401, { error: 'Нужно войти в аккаунт' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (pathname === '/api/push/unsubscribe') {
+          const endpoint = String(body?.endpoint || body?.subscription?.endpoint || '').trim();
+          const before = db.pushSubscriptions.length;
+          db.pushSubscriptions = db.pushSubscriptions.filter(
+            (item) => !(item.userId === auth.user.id && item.endpoint === endpoint),
+          );
+          if (db.pushSubscriptions.length !== before) store.saveSoon();
+          json(res, 200, { ok: true });
+          return;
+        }
+        if (!pushReady) {
+          json(res, 503, { error: 'Push-уведомления пока недоступны на сервере' });
+          return;
+        }
+        const sub = normalizePushSubscription(body);
+        let record = db.pushSubscriptions.find((item) => item.endpoint === sub.endpoint);
+        if (record) {
+          record.userId = auth.user.id;
+          record.p256dh = sub.p256dh;
+          record.auth = sub.auth;
+          record.userAgent = clampText(req.headers['user-agent'], 200);
+          record.updatedAt = now();
+        } else {
+          record = {
+            id: uuid(),
+            userId: auth.user.id,
+            endpoint: sub.endpoint,
+            p256dh: sub.p256dh,
+            auth: sub.auth,
+            userAgent: clampText(req.headers['user-agent'], 200),
+            createdAt: now(),
+            updatedAt: now(),
+            lastUsedAt: 0,
+            lastError: 0,
+          };
+          db.pushSubscriptions.push(record);
+        }
+        const mine = db.pushSubscriptions
+          .filter((item) => item.userId === auth.user.id)
+          .sort((a, b) => (a.updatedAt || a.createdAt || 0) - (b.updatedAt || b.createdAt || 0));
+        while (mine.length > MAX_PUSH_SUBSCRIPTIONS) {
+          const old = mine.shift();
+          db.pushSubscriptions = db.pushSubscriptions.filter((item) => item !== old);
+        }
+        store.saveSoon();
+        json(res, 200, {
+          ok: true,
+          subscribed: true,
+          subscriptions: db.pushSubscriptions.filter((item) => item.userId === auth.user.id).length,
+        });
+        return;
+      }
+
+      if (pathname === '/api/push/test') {
+        if (req.method !== 'POST') {
+          json(res, 405, { error: 'Нужен POST' });
+          return;
+        }
+        const auth = requestUser(req);
+        if (!auth) {
+          json(res, 401, { error: 'Нужно войти в аккаунт' });
+          return;
+        }
+        const result = await sendPushToUser(auth.user.id, {
+          title: 'Cocogramm',
+          body: 'Push-уведомления работают. Мы рядом 💕',
+          icon: '/assets/icon-192.png',
+          badge: '/assets/icon-192.png',
+          tag: 'cocogramm-test',
+          renotify: true,
+          data: { url: '/', at: now(), test: true },
+        });
+        json(res, 200, { ok: result.sent > 0, ...result });
         return;
       }
 
@@ -661,6 +948,25 @@ async function startServer(options = {}) {
   function broadcastChatUpdate(chat) {
     for (const memberId of chat.memberIds) {
       sendToUser(memberId, { type: 'chat:update', chat: chatSummary(chat, memberId) });
+    }
+  }
+
+  /* ---------- звонки: сигналинг ---------- */
+
+  const activeCalls = new Map();
+
+  function callTarget(chat, userId) {
+    if (!chat || chat.type !== 'dm' || !Array.isArray(chat.memberIds)) return null;
+    if (!chat.memberIds.includes(userId)) return null;
+    return chat.memberIds.find((id) => id !== userId) || null;
+  }
+
+  function endCallsForUser(userId, reason = 'offline') {
+    for (const [callId, call] of activeCalls) {
+      if (call.callerId !== userId && call.calleeId !== userId) continue;
+      activeCalls.delete(callId);
+      const peerId = call.callerId === userId ? call.calleeId : call.callerId;
+      sendToUser(peerId, { type: 'call:end', callId, reason });
     }
   }
 
@@ -983,6 +1289,7 @@ async function startServer(options = {}) {
     const payload = { type: 'message:new', message: projectMessage(message) };
     broadcastChat(chat, payload);
     broadcastChatUpdate(chat);
+    maybePushMessage(message, chat);
     return message;
   }
 
@@ -1684,6 +1991,126 @@ async function startServer(options = {}) {
       });
     },
 
+    'call:invite'(ws, msg, ctx) {
+      const user = requireUser(ws, ctx);
+      if (!user) return;
+      const chat = findChat(String(msg.chatId || ''));
+      const calleeId = callTarget(chat, user.id);
+      if (!calleeId) return wsSend(ws, { type: 'call:error', message: 'Звонки доступны только в личном чате' });
+      const callId = clampText(msg.callId, 64) || uuid();
+      if (activeCalls.has(callId)) return;
+      if (!isOnline(calleeId)) {
+        return wsSend(ws, { type: 'call:unavailable', callId, message: 'Пользователь не в сети' });
+      }
+      for (const [oldId, old] of [...activeCalls]) {
+        const mineOld = old.callerId === user.id || old.calleeId === user.id;
+        if (!mineOld && (old.callerId === calleeId || old.calleeId === calleeId)) {
+          return wsSend(ws, { type: 'call:busy', callId, message: 'Пользователь уже разговаривает' });
+        }
+      }
+      for (const [oldId, old] of [...activeCalls]) {
+        if (old.callerId !== user.id && old.calleeId !== user.id) continue;
+        activeCalls.delete(oldId);
+        if (old.timer) clearTimeout(old.timer);
+        const oldPeer = old.callerId === user.id ? old.calleeId : old.callerId;
+        sendToUser(oldPeer, { type: 'call:end', callId: oldId, reason: 'ended' });
+      }
+      const record = {
+        callId,
+        chatId: chat.id,
+        callerId: user.id,
+        calleeId,
+        video: !!msg.video,
+        accepted: false,
+        createdAt: now(),
+      };
+      activeCalls.set(callId, record);
+      record.timer = setTimeout(() => {
+        if (!activeCalls.has(callId)) return;
+        activeCalls.delete(callId);
+        sendToUser(record.callerId, { type: 'call:end', callId, reason: 'timeout' });
+        sendToUser(record.calleeId, { type: 'call:end', callId, reason: 'timeout' });
+      }, 60000);
+      if (record.timer.unref) record.timer.unref();
+      sendToUser(calleeId, {
+        type: 'call:incoming',
+        callId,
+        chatId: chat.id,
+        video: record.video,
+        from: publicUser(user, calleeId),
+      });
+    },
+
+    'call:accept'(ws, msg, ctx) {
+      const user = requireUser(ws, ctx);
+      if (!user) return;
+      const call = activeCalls.get(String(msg.callId || ''));
+      if (!call || call.calleeId !== user.id) {
+        return wsSend(ws, { type: 'call:end', callId: String(msg.callId || ''), reason: 'missed' });
+      }
+      call.accepted = true;
+      if (call.timer) clearTimeout(call.timer);
+      call.timer = setTimeout(() => {
+        if (!activeCalls.has(call.callId)) return;
+        activeCalls.delete(call.callId);
+        sendToUser(call.callerId, { type: 'call:end', callId: call.callId, reason: 'ended' });
+        sendToUser(call.calleeId, { type: 'call:end', callId: call.callId, reason: 'ended' });
+      }, 60 * 60 * 1000);
+      if (call.timer.unref) call.timer.unref();
+      sendToUser(call.callerId, { type: 'call:accepted', callId: call.callId });
+      sendToUser(call.calleeId, { type: 'call:accepted', callId: call.callId });
+    },
+
+    'call:decline'(ws, msg, ctx) {
+      const user = requireUser(ws, ctx);
+      if (!user) return;
+      const call = activeCalls.get(String(msg.callId || ''));
+      if (!call || (call.calleeId !== user.id && call.callerId !== user.id)) return;
+      activeCalls.delete(call.callId);
+      if (call.timer) clearTimeout(call.timer);
+      const peerId = call.callerId === user.id ? call.calleeId : call.callerId;
+      sendToUser(peerId, {
+        type: 'call:declined',
+        callId: call.callId,
+        reason: call.accepted ? 'ended' : 'declined',
+      });
+    },
+
+    'call:cancel'(ws, msg, ctx) {
+      const user = requireUser(ws, ctx);
+      if (!user) return;
+      const call = activeCalls.get(String(msg.callId || ''));
+      if (!call || call.callerId !== user.id) return;
+      activeCalls.delete(call.callId);
+      if (call.timer) clearTimeout(call.timer);
+      sendToUser(call.calleeId, { type: 'call:cancelled', callId: call.callId });
+    },
+
+    'call:end'(ws, msg, ctx) {
+      const user = requireUser(ws, ctx);
+      if (!user) return;
+      const call = activeCalls.get(String(msg.callId || ''));
+      if (!call || (call.calleeId !== user.id && call.callerId !== user.id)) return;
+      activeCalls.delete(call.callId);
+      if (call.timer) clearTimeout(call.timer);
+      const peerId = call.callerId === user.id ? call.calleeId : call.callerId;
+      sendToUser(peerId, { type: 'call:end', callId: call.callId, reason: 'ended' });
+    },
+
+    'call:signal'(ws, msg, ctx) {
+      const user = requireUser(ws, ctx);
+      if (!user) return;
+      const call = activeCalls.get(String(msg.callId || ''));
+      if (!call || (call.calleeId !== user.id && call.callerId !== user.id)) return;
+      const peerId = call.callerId === user.id ? call.calleeId : call.callerId;
+      sendToUser(peerId, {
+        type: 'call:signal',
+        callId: call.callId,
+        fromUserId: user.id,
+        data: msg.data && typeof msg.data === 'object' ? msg.data : null,
+      });
+    },
+
     ping(ws) {
       wsSend(ws, { type: 'pong', at: now() });
     },
@@ -1761,8 +2188,10 @@ async function startServer(options = {}) {
 
     ws.on('close', () => {
       clearTimeout(ws.ctx?.authTimer);
+      const userId = ws.ctx?.user?.id || null;
       detachSocket(ws, true);
       clients.delete(ws);
+      if (userId && !isOnline(userId)) endCallsForUser(userId, 'offline');
     });
 
     ws.on('error', (error) => {

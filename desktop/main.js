@@ -17,6 +17,7 @@ const {
   dialog,
   nativeImage,
   Notification,
+  ipcMain,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -74,7 +75,38 @@ function boot() {
   Menu.setApplicationMenu(null);
   createWindow();
   createTray();
+  registerIpc();
   greetFirstRun();
+}
+
+function registerIpc() {
+  ipcMain.on('cocogramm:notify', (_event, payload) => {
+    if (!Notification.isSupported()) return;
+    const data = payload && typeof payload === 'object' ? payload : {};
+    const note = new Notification({
+      title: data.title || 'Cocogramm',
+      body: data.body || 'Новое сообщение',
+      icon: trayImage(),
+      silent: false,
+    });
+    note.on('click', () => {
+      showWindow();
+      if (data.chatId && mainWindow) {
+        mainWindow.webContents.send('cocogramm:open-chat', data.chatId);
+      }
+    });
+    note.show();
+  });
+
+  ipcMain.on('cocogramm:badge', (_event, count) => {
+    const value = Math.max(0, Math.min(99, Number(count) || 0));
+    if (app.setBadgeCount) app.setBadgeCount(value);
+    if (tray) {
+      tray.setToolTip(value > 0
+        ? `Cocogramm · ${value} ${value === 1 ? 'новое сообщение' : 'новых сообщений'}`
+        : 'Cocogramm · облачный мессенджер');
+    }
+  });
 }
 
 function createWindow() {
@@ -93,6 +125,8 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: true,
+      preload: path.join(__dirname, 'preload.js'),
+      backgroundThrottling: false,
     },
   });
 

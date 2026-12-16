@@ -49,6 +49,14 @@ const ICONS = {
   palette: '<path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.4-3.4 2 2 0 0 1 1.4-3.4H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z"/><circle cx="7.5" cy="10" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
   'map-pin': '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  phone: '<path d="M7 3h3l2 5-2.2 1.6a13 13 0 0 0 4.6 4.6L16 12l5 2v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4 4.2 2 2 0 0 1 6 2h1"/>',
+  'phone-off': '<path d="M7 3h3l2 5-2.2 1.6a13 13 0 0 0 4.6 4.6L16 12l5 2v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4 4.2 2 2 0 0 1 6 2h1"/><path d="M3 3l18 18"/>',
+  video: '<rect x="2" y="6" width="13" height="12" rx="3"/><path d="M15 10l5-3v10l-5-3"/>',
+  'video-off': '<path d="M15 10l5-3v10l-5-3"/><path d="M2 6h9a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H4a2 2 0 0 1-2-2V6z"/><path d="M2 2l20 20"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
+  'mic-off': '<path d="M15 9V6a3 3 0 0 0-5.9-.7M9 9v5a3 3 0 0 0 4.6 2.5"/><path d="M5 11a7 7 0 0 0 10.7 6M19 11a7 7 0 0 1-.6 2.8M12 18v3M8 21h8M3 3l18 18"/>',
+  'camera-off': '<path d="M3 3l18 18"/><path d="M10.7 6H17a2 2 0 0 1 2 2v7M9 18h8a2 2 0 0 1-2-2"/><path d="M4 7h1l2-3h6l2 3h1"/>',
+  volume: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
 };
 
 export function icon(name, size = 20, className = '') {
