@@ -636,6 +636,21 @@ summary::after {
 details[open] summary::after { content: '−'; }
 details p { margin: 12px 0 0; color: var(--text-soft); font-size: 14.5px; line-height: 1.6; }
 
+.ipa-help {
+  max-width: 860px;
+  margin: 20px auto 0;
+  text-align: left;
+}
+.ipa-help ol {
+  margin: 14px 0 0;
+  padding-left: 22px;
+  color: var(--text-soft);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+.ipa-help ol li { margin-bottom: 6px; }
+.ipa-help a { color: var(--pink-deep); font-weight: 700; }
+
 .footer {
   display: grid;
   grid-template-columns: 1fr auto;

@@ -157,7 +157,23 @@ npm.cmd run split:exe   # разрезать для GitHub
 
 ### iPhone IPA
 
-Три способа собрать нативную обёртку:
+Готовый файл: [downloads/Cocogramm-unsigned.ipa](downloads/Cocogramm-unsigned.ipa) или прямая ссылка с сервера:
+
+```
+https://cocogramm-pink-2026.onrender.com/downloads/Cocogramm-unsigned.ipa
+```
+
+Это настоящий iOS-бандл `Payload/Cocogramm.app` с arm64-бинарём, иконкой, разрешениями камеры и микрофона. iOS не устанавливает неподписанные IPA простым нажатием — Apple требует подпись. Бесплатный путь:
+
+1. Установите на компьютер iTunes (или «Apple Devices») и [Sideloadly](https://sideloadly.io/).
+2. Подключите iPhone кабелем и нажмите «Доверять этому компьютеру».
+3. Перетащите IPA в Sideloadly, введите свой Apple ID и нажмите Start.
+4. На iPhone: Настройки → Основные → VPN и управление устройством → доверьте профилю разработчика.
+5. iOS 16+: Настройки → Конфиденциальность и безопасность → Режим разработчика → включите и перезагрузите телефон.
+
+Бесплатный Apple ID подписывает приложение на 7 дней, дальше подпись продлевают Sideloadly или AltStore. Фоновый push в такой IPA технически невозможен: для APNs нужен платный Apple Developer ($99/год). Чаты, подарки, аудио- и видеозвонки в IPA работают.
+
+Если нужна сборка из исходников — три способа:
 
 1. **На Windows — без Mac и Xcode.** Нужны LLVM (`clang` + `ld64.lld`) и iOS SDK в `build-tools/sdks/iPhoneOS16.5.sdk`. Запустите:
 
