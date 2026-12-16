@@ -157,9 +157,17 @@ npm.cmd run split:exe   # разрезать для GitHub
 
 ### iPhone IPA
 
-Есть два способа собрать IPA:
+Три способа собрать нативную обёртку:
 
-1. **Нативная обёртка** (`ios-native/`) — лёгкое приложение, которое сразу открывает облачный Cocogramm. На macOS с Xcode Command Line Tools:
+1. **На Windows — без Mac и Xcode.** Нужны LLVM (`clang` + `ld64.lld`) и iOS SDK в `build-tools/sdks/iPhoneOS16.5.sdk`. Запустите:
+
+   ```powershell
+   node tools/build-ipa-windows.js
+   ```
+
+   Скрипт компилирует `ios-native/main.m`, собирает `Payload/Cocogramm.app`, упаковывает IPA в `ios-native/build/` и сразу копирует его в `downloads/Cocogramm-unsigned.ipa`. Если SDK лежит в другом месте, задайте `IOS_SDK=<путь к .sdk>`.
+
+2. **На macOS с Xcode Command Line Tools:**
 
    ```bash
    cd ios-native
@@ -168,10 +176,11 @@ npm.cmd run split:exe   # разрезать для GitHub
 
    Готовый файл: `ios-native/build/Cocogramm-unsigned.ipa`. Скопируйте его в `downloads/Cocogramm-unsigned.ipa`.
 
-2. **Capacitor-проект** (`ios/`) — полноценная сборка через Xcode. Workflow `.github/workflows/build-ios.yml` собирает IPA на macOS-раннере GitHub и складывает в артефакты.
-3. **GitHub Actions для нативной обёртки** — workflow `.github/workflows/build-ios-native.yml` запускается вручную или при изменениях в `ios-native/` и складывает готовый IPA в артефакты сборки. Это самый простой путь, если под рукой нет Mac.
+3. **GitHub Actions** — workflow `.github/workflows/build-ios-native.yml` собирает IPA на macOS-раннере и складывает в артефакты. Это самый простой путь, если не хочется ставить LLVM, но macOS-раннеры иногда долго стоят в очереди.
 
-В обоих случаях IPA не подписан. Установка — через Sideloadly или AltStore.
+Ещё есть **Capacitor-проект** (`ios/`) — полноценная сборка через Xcode. Workflow `.github/workflows/build-ios.yml` собирает IPA на macOS-раннере GitHub и складывает в артефакты.
+
+Во всех случаях IPA не подписан. Установка — через Sideloadly или AltStore.
 
 ## Локальная разработка
 
@@ -188,6 +197,7 @@ npm.cmd run test:server      # 27 e2e-проверок сервера
 node test/call-e2e.js        # 9 проверок сигналинга звонков
 npm.cmd run check:deploy      # проверка файлов и настроек
 npm.cmd run build:apk         # Android APK
+npm.cmd run build:ipa         # iPhone IPA (Windows, нужны LLVM и iOS SDK)
 npm.cmd run build:win         # Windows EXE (Electron)
 npm.cmd run build:all         # APK + EXE + копии в downloads
 ```

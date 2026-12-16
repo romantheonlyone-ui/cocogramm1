@@ -21,6 +21,7 @@
     "set:server": "node tools/set-server.js",
     "cap:sync": "cap sync",
     "build:apk": "node tools/build-apk.js",
+    "build:ipa": "node tools/build-ipa-windows.js",
     "build:win": "electron-builder --win portable",
     "split:exe": "node tools/split-exe.js",
     "build:all": "node tools/build-all.js"
