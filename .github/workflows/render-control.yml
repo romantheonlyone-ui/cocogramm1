@@ -1,0 +1,75 @@
+name: Render control
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Что сделать с сервисом'
+        required: true
+        type: choice
+        options:
+          - status
+          - deploy
+          - suspend
+          - resume
+          - restart
+
+concurrency:
+  group: render-control
+  cancel-in-progress: false
+
+jobs:
+  control:
+    name: Render ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call Render API
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RENDER_API_KEY}" ]; then
+            echo "Секрет RENDER_API_KEY не настроен" >&2
+            exit 1
+          fi
+          SERVICE="srv-dcggvjsipgvc73fj9fug"
+          BASE="https://api.render.com/v1/services/${SERVICE}"
+          METHOD="POST"
+          DATA=""
+          case "${ACTION}" in
+            status)
+              METHOD="GET"
+              URL="${BASE}"
+              ;;
+            deploy)
+              URL="${BASE}/deploys"
+              DATA='{"clearCache":"do_not_clear"}'
+              ;;
+            suspend)
+              URL="${BASE}/suspend"
+              ;;
+            resume)
+              URL="${BASE}/resume"
+              ;;
+            restart)
+              URL="${BASE}/restart"
+              ;;
+            *)
+              echo "Неизвестное действие: ${ACTION}" >&2
+              exit 1
+              ;;
+          esac
+          if [ -n "${DATA}" ]; then
+            curl -fsS -X "${METHOD}" "${URL}" \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -H "Accept: application/json" \
+              -d "${DATA}" | head -c 4000
+          else
+            curl -fsS -X "${METHOD}" "${URL}" \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H "Accept: application/json" | head -c 4000
+          fi
+          echo
