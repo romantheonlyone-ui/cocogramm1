@@ -102,6 +102,10 @@ https://ИМЯ-СЕРВИСА.onrender.com/api/health
 node tools/check-deploy.js https://ИМЯ-СЕРВИСА.onrender.com
 ```
 
+### Деплой вручную
+
+Если Render не подхватывает пуш сам, откройте **Actions → Deploy Cocogramm to Render → Run workflow**. Workflow вызывает Render API и запускает сборку. Для него в GitHub Secrets должен лежать `RENDER_API_KEY` (Render Dashboard → Account Settings → API Keys).
+
 ### 5. Адрес в приложениях
 
 Откройте `web/js/config.js` или выполните:
